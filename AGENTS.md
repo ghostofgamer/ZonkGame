@@ -338,7 +338,6 @@ Assets/
     Fonts/Roboto-Regular.ttf  шрифт с кириллицей, Apache 2.0. Встроенный шрифт Unity в WebGL кириллицу не рисует
   Scenes/
     PlatformTest.unity    тестовая сцена с кнопкой на каждый метод площадки; в Build Settings выключена, первой идёт сцена игры
-    SampleScene.unity     остаток шаблона URP
   link.xml                защита сборок Base.* и UniTask от стриппинга
   ZonkContent/           всё своё у игры: Scripts, Configs, Localization, Art, Prefabs, Scenes (см. «Рамки работы в игре»)
 Tools/Blender/            zonk_models.py: кость и два первых стакана; zonk_cups.py: семь стаканов разной формы (Art/Models/Cups)
@@ -494,5 +493,5 @@ Unity -batchmode -quit -projectPath . -buildTarget Android -executeMethod Base.E
 
 ## Что не трогать
 
-- `Assets/TutorialInfo`, `Assets/Readme.asset`: остатки шаблона Unity, удалить при первой чистке.
+- `Assets/TutorialInfo`, `Assets/Readme.asset`, `SampleScene`: удалены 09.11 (остатки шаблона Unity).
 - `Far.sln`: дубликат, можно удалить. Файлы `.sln` и `.csproj` Unity создаёт сам по имени папки проекта.

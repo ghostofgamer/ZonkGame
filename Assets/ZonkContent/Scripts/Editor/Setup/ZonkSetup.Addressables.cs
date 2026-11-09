@@ -104,6 +104,53 @@ namespace Zonk.Editor.Setup
             if (results.Count > 0 && !(results.Count == 1 && results[0].resultName == "No issues found"))
                 rule.FixIssues(settings);
             rule.ClearAnalysis();
+            MergeDuplicateGroups(settings);
+        }
+
+        private const string DuplicateGroupName = "Duplicate Asset Isolation";
+
+        /// <summary>
+        /// Проверка Addressables при каждом исправлении заводит новую группу («Duplicate Asset Isolation1», «…2»): всё
+        /// сливается в одну постоянную, пустые лишние удаляются.
+        /// </summary>
+        private static void MergeDuplicateGroups(AddressableAssetSettings settings)
+        {
+            var main = settings.FindGroup(DuplicateGroupName);
+            var groups = new System.Collections.Generic.List<AddressableAssetGroup>(settings.groups);
+            var merged = 0;
+            foreach (var group in groups)
+            {
+                if (group == null || group == main || !group.Name.StartsWith(DuplicateGroupName))
+                    continue;
+
+                if (main == null)
+                {
+                    group.Name = DuplicateGroupName;
+                    main = group;
+                    continue;
+                }
+
+                foreach (var entry in new System.Collections.Generic.List<AddressableAssetEntry>(group.entries))
+                    settings.MoveEntry(entry, main, false, false);
+                settings.RemoveGroup(group);
+                merged++;
+            }
+
+            if (merged > 0)
+            {
+                settings.SetDirty(AddressableAssetSettings.ModificationEvent.BatchModification, null, true, true);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[Zonk] Addressables: duplicate groups merged into «" + DuplicateGroupName + "»: " + merged);
+            }
+        }
+
+        /// <summary>Слить лишние группы «Duplicate Asset Isolation N» в одну (без пересборки контента).</summary>
+        [MenuItem("Zonk/Content/Merge Addressables Duplicate Groups", priority = 30)]
+        public static void MergeDuplicateGroupsMenu()
+        {
+            var settings = AddressableAssetSettingsDefaultObject.Settings;
+            if (settings != null)
+                MergeDuplicateGroups(settings);
         }
 
         /// <summary>Префаб предмета в редакторе: по ссылке Addressables или прямой (для предпросмотра и проверок).</summary>

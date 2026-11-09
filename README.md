@@ -234,7 +234,7 @@ Google Таблица (можно черновой перевод формуло
 
 Мелкие хвосты:
 
-- Удалить остатки шаблона Unity: `Assets/TutorialInfo`, `Assets/Readme.asset`, `Assets/Scenes/SampleScene.unity`.
+- ~~Удалить остатки шаблона Unity: `Assets/TutorialInfo`, `Assets/Readme.asset`, `Assets/Scenes/SampleScene.unity`.~~ Удалены 09.11.
 - Удалить дубликат решения `Far.sln`.
 - Определиться с Managed Stripping Level (на деле сейчас Minimal для WebGL). Менять только с проверкой в браузере.
 - Папка `Test/` со скриншотами попала в коммит `YandexCompleted`. Если не нужна, убрать из git и добавить в `.gitignore`.
@@ -2691,3 +2691,11 @@ analytics.SetUserProperty("chapter", 3);   // свойство игрока: с�
 - 5 «старых» падений были не ошибками игры: 3 — из-за включённого в редакторе чита «Открыть всё» (EditorPrefs действует
   и на тесты), 2 — тесты мест безделушек ставили вещь на дополнительное место без таланта (код с тех пор отправляет её на основное).
 - `Zonk.Tests/CheatsOffFixture`: на время тестов читы выключаются и потом возвращаются как были. Тесты мест открывают места талантом.
+
+### 2026-11-09 (уборка, Addressables)
+
+- Удалены остатки шаблона Unity: `Assets/_Recovery`, `Assets/TutorialInfo`, `Assets/Readme.asset`, `Assets/Scenes/SampleScene.unity`.
+  Шрифт Noto Regular остаётся: шрифт TextMeshPro по умолчанию и поле ввода имени.
+- Addressables: проверка дубликатов при каждом исправлении заводила новую группу «Duplicate Asset Isolation N» — теперь всё
+  сливается в одну постоянную (`ZonkSetup.MergeDuplicateGroups`, меню `Zonk/Content/Merge Addressables Duplicate Groups`).
+  Лишняя `Duplicate Asset Isolation1` слита.
