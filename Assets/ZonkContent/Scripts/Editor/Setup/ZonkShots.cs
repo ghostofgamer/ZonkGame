@@ -37,6 +37,8 @@ namespace Zonk.Editor.Setup
         private const string ExitKey = "ZonkShots.Exit";
         private const string SizeKey = "ZonkShots.Size";
         private const string PlanKey = "ZonkShots.Plan";
+        private const string LangKey = "ZonkShots.Lang";
+        private static bool _languageSet;
 
         /// <summary>Партия вдвоём вместо кампании (-shotPlan hotseat): плашка хода, стаканы и руки двух игроков.</summary>
         private static readonly string[] HotSeatTour = { "_hotSeat" };
@@ -90,9 +92,12 @@ namespace Zonk.Editor.Setup
         {
             var size = new Vector2Int(1920, 1080);
             SessionState.SetString(PlanKey, "tour");
+            SessionState.SetString(LangKey, string.Empty);
             var args = Environment.GetCommandLineArgs();
             for (var i = 0; i < args.Length - 1; i++)
             {
+                if (args[i] == "-shotLang")
+                    SessionState.SetString(LangKey, args[i + 1]);
                 if (args[i] == "-shotPlan")
                     SessionState.SetString(PlanKey, args[i + 1]);
                 if (args[i] != "-shotSize")
@@ -212,6 +217,9 @@ namespace Zonk.Editor.Setup
 
             if (top == null)
                 return;
+
+            // Язык — когда игра уже запущена: раньше его выставит запуск площадки.
+            SetLanguageOnce();
 
             var age = now - _stepSince;
             switch (top)
@@ -343,6 +351,21 @@ namespace Zonk.Editor.Setup
             var field = typeof(MatchHudWindow).GetField("_burst", BindingFlags.Instance | BindingFlags.NonPublic);
             var view = field != null ? field.GetValue(hud) as Component : null;
             return view != null && view.gameObject.activeInHierarchy;
+        }
+
+        /// <summary>Язык снимков (-shotLang de): самый длинный язык проверяет, что надписи не вылезают.</summary>
+        private static void SetLanguageOnce()
+        {
+            var language = SessionState.GetString(LangKey, string.Empty);
+            if (_languageSet || string.IsNullOrEmpty(language) || ProjectContext.Instance == null)
+                return;
+
+            var localization = ProjectContext.Instance.Container.TryResolve<Base.Core.Localization.ILocalization>();
+            if (localization == null)
+                return;
+
+            localization.SetLanguage(language);
+            _languageSet = true;
         }
 
         private static void Stop()

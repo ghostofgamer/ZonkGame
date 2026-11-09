@@ -693,6 +693,49 @@ namespace Zonk.Editor.Setup
         }
 
         /// <summary>
+        /// Итоги: «Удвоить за рекламу» — в ряду с «Меню» и «Ещё раз», а не отдельной строкой: при победе со значками
+        /// и блоком «Дальше» она вылезала ниже панели. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeResultsDoubleInRow()
+        {
+            var path = Prefabs + "/UI/ResultsWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var menu = FindDeep(root.transform, "Menu");
+                var doubleReward = FindDeep(root.transform, "Double");
+                if (menu == null || doubleReward == null || doubleReward.parent == menu.parent)
+                    return;
+
+                doubleReward.SetParent(menu.parent, false);
+                doubleReward.SetAsLastSibling();
+                var element = doubleReward.GetComponent<LayoutElement>();
+                if (element != null)
+                {
+                    element.minHeight = element.preferredHeight = -1f;
+                    element.flexibleWidth = 1.3f;
+                }
+
+                var view = doubleReward.GetComponent<UiButtonView>();
+                if (view != null && view.Label != null)
+                {
+                    view.Label.enableAutoSizing = true;
+                    view.Label.fontSizeMin = 16f;
+                    view.Label.fontSizeMax = 28f;
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
         /// Подпись на плашке-взрыве («Твой ход!», «+1000», награда за уровень): белая заглавными и крупнее — золотая 34
         /// терялась на голубой и оранжевой плашке. Повторный запуск ничего не меняет.
         /// </summary>
@@ -920,6 +963,7 @@ namespace Zonk.Editor.Setup
             UpgradeBurstCaption();
             UpgradeHudRulesButton();
             UpgradeShopTabArrows();
+            UpgradeResultsDoubleInRow();
             AssetDatabase.SaveAssets();
 
             // Обычная кость без иконки: снять только её (принятые иконки остальных не трогаются).
