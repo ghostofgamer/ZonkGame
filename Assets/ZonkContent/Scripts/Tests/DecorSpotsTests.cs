@@ -139,6 +139,8 @@ namespace Zonk.Tests
         [Test]
         public void OneItemOneSpot()
         {
+            // Дополнительные места открывает талант: без него вещь встаёт на основное (Loadout.EquipAt).
+            _talents.Spots = 3;
             _loadout.Equip(_skull);
             _loadout.EquipAt(_skull, 2);
             Assert.AreEqual(2, _loadout.SpotOf(_skull));
@@ -156,6 +158,7 @@ namespace Zonk.Tests
         [Test]
         public void ClearSpot()
         {
+            _talents.Spots = 3;
             _loadout.EquipAt(_rum, 3);
             Assert.AreEqual(_rum, _loadout.GetEquippedAt(_slot, 3));
             _loadout.ClearAt(_slot, 3);

@@ -75,7 +75,7 @@
 
 **Этап 7. Проверка и страница игры.**
 - [ ] `Zonk.Tests`, `Zonk/Content/Validate`, `Zonk/Economy Report` (растянуть экономику на 1,5–2 месяца).
-- [ ] 5 старых падений `Zonk.Tests` (прогон 09.11, 126 из 131): `CampaignDreadTests` (DreadIsLockedUntilBossHasAllStars, OpponentOutsideChapterIsLocked — «Available» вместо «Locked»), `DecorSpotsTests` (ClearSpot, OneItemOneSpot — место 3 закрыто без таланта), `PlayerLevelRewardsTests.ItemsAddedBelowReachedLevelAreGrantedOnce`. Понять, что верно — тест или код. Прогон из консоли: `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Zonk.Tests`.
+- [x] ~~5 старых падений `Zonk.Tests`~~ (09.11: 131 из 131; причина — чит «Открыть всё» в EditorPrefs и тесты мест без таланта) (прогон 09.11, 126 из 131): `CampaignDreadTests` (DreadIsLockedUntilBossHasAllStars, OpponentOutsideChapterIsLocked — «Available» вместо «Locked»), `DecorSpotsTests` (ClearSpot, OneItemOneSpot — место 3 закрыто без таланта), `PlayerLevelRewardsTests.ItemsAddedBelowReachedLevelAreGrantedOnce`. Понять, что верно — тест или код. Прогон из консоли: `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Zonk.Tests`.
 - [ ] (А) Полный проход на трёх сборках: обучение, глава кампании, партия вдвоём, магазин, покупка, реклама — телефон и браузер.
 - [ ] Страница игры ru и en: иконка 512×512, 3–5 скриншотов (А), описания (пишу я), возрастной рейтинг RuStore.
 - [ ] Модерация: Яндекс (debug-панель, `IT` и 文), VK (русский, выключение звука, поддержка), RuStore (подписанный AAB).
