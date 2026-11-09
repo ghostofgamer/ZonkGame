@@ -95,6 +95,8 @@ namespace Zonk.Table
             if (skin == null || !_inventory.IsOwned(skin))
                 skin = _loadout.GetEquipped(Slot(SlotIds.DiceSkin));
 
+            // Второй игрок за тем же экраном — своя рука (обычная, без облика аккаунта) и свой стакан: игроков видно сразу.
+            var account = index == 0;
             return new MatchParticipant
             {
                 Name = save.Name,
@@ -102,14 +104,57 @@ namespace Zonk.Table
                 Controller = ControllerKind.Local,
                 Dice = dice,
                 DiceSkin = skin,
-                Cup = _loadout.GetEquipped(Slot(SlotIds.Cup)),
-                HandSkin = _loadout.GetEquipped(Slot(SlotIds.HandSkin)),
-                HandSleeve = _loadout.GetEquipped(Slot(SlotIds.HandSleeve)),
-                HandWrist = _loadout.GetEquipped(Slot(SlotIds.HandWrist)),
-                HandLook = _loadout.GetEquipped(Slot(SlotIds.HandLook)),
+                Cup = HotSeatCup(index, save, OwnedCups()),
+                HandSkin = account ? _loadout.GetEquipped(Slot(SlotIds.HandSkin)) : DefaultOf(SlotIds.HandSkin),
+                HandSleeve = account ? _loadout.GetEquipped(Slot(SlotIds.HandSleeve)) : DefaultOf(SlotIds.HandSleeve),
+                HandWrist = account ? _loadout.GetEquipped(Slot(SlotIds.HandWrist)) : DefaultOf(SlotIds.HandWrist),
+                HandLook = account ? _loadout.GetEquipped(Slot(SlotIds.HandLook)) : DefaultOf(SlotIds.HandLook),
                 RollStyles = OwnedRollStyles(),
                 MasteryLevels = MasteryLevels(dice),
             };
+        }
+
+        /// <summary>Стаканы, которые есть у игрока, по порядку магазина: выбор стакана в игре вдвоём.</summary>
+        public List<CosmeticItemConfig> OwnedCups()
+        {
+            var slot = Slot(SlotIds.Cup);
+            var cups = new List<CosmeticItemConfig>();
+            if (slot == null)
+                return cups;
+
+            foreach (var item in _content.All<CosmeticItemConfig>())
+            {
+                if (item.Slot == slot && _inventory.IsOwned(item))
+                    cups.Add(item);
+            }
+
+            cups.Sort((a, b) => a.Order.CompareTo(b.Order));
+            return cups;
+        }
+
+        /// <summary>
+        /// Стакан игрока в игре вдвоём: выбранный (если он есть у игрока), иначе у первого — надетый, у второго — первый
+        /// другой из своих (одинаковые стаканы не различить), а нет другого — тот же.
+        /// </summary>
+        public CosmeticItemConfig HotSeatCup(int index, HotSeatPlayerSave save, List<CosmeticItemConfig> ownedCups)
+        {
+            for (var i = 0; i < ownedCups.Count; i++)
+            {
+                if (ownedCups[i].Id == save.CupId)
+                    return ownedCups[i];
+            }
+
+            var equipped = _loadout.GetEquipped(Slot(SlotIds.Cup));
+            if (index == 0)
+                return equipped;
+
+            for (var i = 0; i < ownedCups.Count; i++)
+            {
+                if (ownedCups[i] != equipped)
+                    return ownedCups[i];
+            }
+
+            return equipped;
         }
 
         /// <summary>

@@ -276,6 +276,9 @@ namespace Zonk.Progress
         public List<string> Dice = new List<string>();
         public string SkinId;
 
+        /// <summary>Стакан игрока в игре вдвоём (ID). Пусто — по умолчанию: у первого надетый, у второго другой из своих.</summary>
+        public string CupId;
+
         /// <summary>
         /// Откуда кости: OwnDice — свои, ActivePreset — активный набор аккаунта, 0.. — набор с этим номером.
         /// Только у игрока 1 (хозяина аккаунта), у второго всегда свои. Старые сохранения без поля — активный набор.

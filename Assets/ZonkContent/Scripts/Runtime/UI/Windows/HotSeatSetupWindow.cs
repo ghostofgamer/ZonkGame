@@ -79,7 +79,8 @@ namespace Zonk.UI.Windows
         }
 
         public void Setup(HotSeatSettings settings, GameConfig config, ContentDatabase content, IInventory inventory,
-            List<DieConfig> ownedDice, List<CosmeticItemConfig> ownedSkins)
+            List<DieConfig> ownedDice, List<CosmeticItemConfig> ownedSkins, List<CosmeticItemConfig> ownedCups = null,
+            System.Func<int, HotSeatPlayerSave, CosmeticItemConfig> cupOf = null)
         {
             _settings = settings;
             _config = config;
@@ -92,7 +93,10 @@ namespace Zonk.UI.Windows
             _plus.SetText("+");
 
             for (var i = 0; i < _players.Length && i < data.Players.Count; i++)
+            {
                 _players[i].Setup(Localization, i, data.Players[i], settings, config, content, inventory, ownedDice, ownedSkins, _loadout);
+                _players[i].SetupCups(ownedCups, cupOf);
+            }
 
             ChangeTarget(0);
             RefreshOptions();

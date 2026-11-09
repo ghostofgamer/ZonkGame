@@ -580,6 +580,48 @@ namespace Zonk.Editor.Setup
             }
         }
 
+        /// <summary>
+        /// Игра вдвоём: кнопка «Стакан» у каждого игрока под строкой скина (листает свои стаканы). Повторный запуск
+        /// ничего не меняет.
+        /// </summary>
+        private static void UpgradeHotSeatCups()
+        {
+            var path = Prefabs + "/UI/HotSeatSetupWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var changed = false;
+                foreach (var panel in root.GetComponentsInChildren<PlayerSetupPanel>(true))
+                {
+                    if (panel.HasCup)
+                        continue;
+
+                    var skin = FindDeep(panel.transform, "Skin");
+                    if (skin == null)
+                        continue;
+
+                    // Строка скина (SkinRow) или сама кнопка скина — прямо в столбце панели.
+                    var anchor = skin.parent != null && skin.parent.name == "SkinRow" ? skin.parent : skin;
+                    var cup = ButtonView("Cup", anchor.parent, 24, _ui.Palette.ButtonMuted);
+                    cup.transform.SetSiblingIndex(anchor.GetSiblingIndex() + 1);
+                    Height(cup, 64);
+                    panel.EditorSetupCup(cup);
+                    EditorUtility.SetDirty(panel);
+                    changed = true;
+                }
+
+                if (changed)
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         /// <summary>Статус на карточке магазина («Есть», «Выбрано») жирный и крупнее: был мелкий и серый. Повторный запуск ничего не меняет.</summary>
         private static void UpgradeShopCardState()
         {
@@ -770,6 +812,7 @@ namespace Zonk.Editor.Setup
             UpgradeMainMenuIcons();
             UpgradeShopCardState();
             UpgradeTalentSelection();
+            UpgradeHotSeatCups();
             AssetDatabase.SaveAssets();
 
             // Обычная кость без иконки: снять только её (принятые иконки остальных не трогаются).

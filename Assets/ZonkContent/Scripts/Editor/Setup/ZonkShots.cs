@@ -36,6 +36,10 @@ namespace Zonk.Editor.Setup
         private const string ActiveKey = "ZonkShots.Active";
         private const string ExitKey = "ZonkShots.Exit";
         private const string SizeKey = "ZonkShots.Size";
+        private const string PlanKey = "ZonkShots.Plan";
+
+        /// <summary>Партия вдвоём вместо кампании (-shotPlan hotseat): плашка хода, стаканы и руки двух игроков.</summary>
+        private static readonly string[] HotSeatTour = { "_hotSeat" };
         private const string BootstrapScene = "Assets/ZonkContent/Scenes/Bootstrap.unity";
 
         private const float MatchEvery = 1.0f;
@@ -77,6 +81,7 @@ namespace Zonk.Editor.Setup
         [MenuItem("Zonk/Debug/Capture Shots", priority = 61)]
         public static void Capture()
         {
+            SessionState.SetString(PlanKey, "tour");
             Start(false, new Vector2Int(1920, 1080));
         }
 
@@ -84,9 +89,12 @@ namespace Zonk.Editor.Setup
         public static void CaptureCli()
         {
             var size = new Vector2Int(1920, 1080);
+            SessionState.SetString(PlanKey, "tour");
             var args = Environment.GetCommandLineArgs();
             for (var i = 0; i < args.Length - 1; i++)
             {
+                if (args[i] == "-shotPlan")
+                    SessionState.SetString(PlanKey, args[i + 1]);
                 if (args[i] != "-shotSize")
                     continue;
                 var parts = args[i + 1].Split('x');
@@ -226,12 +234,29 @@ namespace Zonk.Editor.Setup
                         else if (_menuVisits == 1)
                             Shot("85_menu_after");
 
-                        if (_menuVisits < Tour.Length)
-                            Click(top, Tour[_menuVisits]);
+                        var tour = SessionState.GetString(PlanKey, "tour") == "hotseat" ? HotSeatTour : Tour;
+                        if (_menuVisits < tour.Length)
+                            Click(top, tour[_menuVisits]);
                         else
                             _finishAt = now + 0.5f;
 
                         _menuVisits++;
+                    }
+                    break;
+                case HotSeatSetupWindow _ when SessionState.GetString(PlanKey, "tour") == "hotseat":
+                    // План «вдвоём»: первый раз — снимок и «Играть», после итогов — назад в меню.
+                    if (age > 2f && !_menuHandled)
+                    {
+                        _menuHandled = true;
+                        if (_campaignVisits++ == 0)
+                        {
+                            Shot("02_hotseat");
+                            Click(top, "_start");
+                        }
+                        else
+                        {
+                            Click(top, "_back");
+                        }
                     }
                     break;
                 case CampaignWindow _:

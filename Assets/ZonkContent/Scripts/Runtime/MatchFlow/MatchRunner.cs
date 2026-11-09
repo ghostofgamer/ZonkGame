@@ -336,6 +336,14 @@ namespace Zonk.MatchFlow
             hud.SetHot(false);
             var local = progress.IsLocal(player);
             var guidingGrab = false;
+
+            // Игра вдвоём за одним экраном: чей ход — крупно, имя цветом игрока. Можно передать телефон.
+            var turnFeel = _config.Feel;
+            if (progress.HotSeat && turnFeel != null && turnFeel.HotSeatTurnBurstHold > 0f)
+            {
+                var participant = progress.Participants[player];
+                await hud.BurstAsync(participant.Name, _kit.T("hotseat.yourTurn"), participant.Color, false, turnFeel.HotSeatTurnBurstHold, ct);
+            }
             if (!local)
             {
                 _tutorial.Show(TutorialTrigger.OpponentTurn);

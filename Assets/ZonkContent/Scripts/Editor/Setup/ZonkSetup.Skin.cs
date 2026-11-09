@@ -435,6 +435,7 @@ namespace Zonk.Editor.Setup
             UpgradeMainMenuIcons();
             UpgradeShopCardState();
             UpgradeTalentSelection();
+            UpgradeHotSeatCups();
         }
 
         private static void SkinPrefab(string path, List<KeyValuePair<Color, Color>> map)

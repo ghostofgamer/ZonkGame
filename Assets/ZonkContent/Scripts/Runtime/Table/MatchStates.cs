@@ -481,8 +481,9 @@ namespace Zonk.Table
 
         public async UniTask<string> RunAsync(CancellationToken ct)
         {
+            var cups = _participants.OwnedCups();
             var setup = await _ui.OpenAsync<HotSeatSetupWindow>(ct, w => w.Setup(_settings, _config, _content, _inventory,
-                _owned.Dice(), _owned.Items(SlotIds.DiceSkin)));
+                _owned.Dice(), _owned.Items(SlotIds.DiceSkin), cups, (i, save) => _participants.HotSeatCup(i, save, cups)));
             bool start;
             try
             {

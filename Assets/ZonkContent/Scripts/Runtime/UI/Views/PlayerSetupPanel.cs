@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Base.Core.Localization;
 using TMPro;
@@ -22,6 +23,9 @@ namespace Zonk.UI.Views
         [SerializeField] private DiceLoadoutView _dice;
         [SerializeField] private UiButtonView _skin;
 
+        [Tooltip("Выбор стакана игрока (листается по своим). Пусто — стакан по умолчанию, как раньше")]
+        [SerializeField] private UiButtonView _cup;
+
         [Tooltip("Откуда кости: набор аккаунта или свои (только у игрока 1). Пусто — кнопки нет: старый префаб, свои кости")]
         [SerializeField] private UiButtonView _source;
 
@@ -38,6 +42,8 @@ namespace Zonk.UI.Views
         private List<DieConfig> _ownedDice;
         private List<CosmeticItemConfig> _skins;
         private CosmeticItemConfig _fallbackSkin;
+        private List<CosmeticItemConfig> _cups;
+        private Func<int, HotSeatPlayerSave, CosmeticItemConfig> _cupOf;
         private int _index;
 
 #if UNITY_EDITOR
@@ -196,6 +202,48 @@ namespace Zonk.UI.Views
             }
 
             _source.SetColor(OnPreset ? UiColors.ButtonAccent : UiColors.Button);
+        }
+
+        /// <summary>Стаканы: список своих и правило «какой сейчас» (выбранный или по умолчанию). Без кнопки в префабе — ничего.</summary>
+        public void SetupCups(List<CosmeticItemConfig> cups, Func<int, HotSeatPlayerSave, CosmeticItemConfig> cupOf)
+        {
+            if (_cup == null)
+                return;
+
+            _cups = cups;
+            _cupOf = cupOf;
+            _cup.SetVisible(cups != null && cupOf != null && cups.Count > 0);
+            _cup.OnClick(CycleCup);
+            RefreshCup();
+        }
+
+#if UNITY_EDITOR
+        public bool HasCup => _cup != null;
+
+        public void EditorSetupCup(UiButtonView cup)
+        {
+            _cup = cup;
+        }
+#endif
+
+        private void CycleCup()
+        {
+            if (_cups == null || _cups.Count == 0 || _cupOf == null)
+                return;
+
+            var current = _cups.IndexOf(_cupOf(_index, _player));
+            _player.CupId = _cups[(current + 1) % _cups.Count].Id;
+            _settings.Save();
+            RefreshCup();
+        }
+
+        private void RefreshCup()
+        {
+            if (_cup == null || _cupOf == null)
+                return;
+
+            var cup = _cupOf(_index, _player);
+            _cup.SetText(Format("hotseat.cup", cup != null ? _localization.Get(cup.NameKey) : "-"));
         }
 
         private void CycleSkin()

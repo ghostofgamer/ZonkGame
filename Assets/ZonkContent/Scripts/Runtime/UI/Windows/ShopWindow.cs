@@ -478,6 +478,15 @@ namespace Zonk.UI.Windows
 
             Preview(item);
 
+            // Описание вещи — ключ «название.desc» в Texts.csv: новая вещь получает описание строкой текстов, без правки ассета.
+            if (item is CosmeticItemConfig && !string.IsNullOrEmpty(item.NameKey))
+            {
+                var descriptionKey = item.NameKey + ".desc";
+                var description = T(descriptionKey);
+                if (description != descriptionKey)
+                    DetailText(description, UiColors.Text);
+            }
+
             if (item is DieConfig described && !string.IsNullOrEmpty(described.DescriptionKey))
                 DetailText(T(described.DescriptionKey), UiColors.Text);
 
