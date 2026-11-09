@@ -736,6 +736,54 @@ namespace Zonk.Editor.Setup
         }
 
         /// <summary>
+        /// Подпись плашки-взрыва на тёмной подложке («ТВОЙ ХОД!» сливалась с жёлтой и голубой плашкой). Подложка
+        /// включается вместе с подписью (ComicBurstView). Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeBurstCaptionPlate()
+        {
+            var path = PartsFolder + "/ComicBurst.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var view = root.GetComponent<ComicBurstView>();
+                var caption = FindDeep(root.transform, "Caption") as RectTransform;
+                if (view == null || caption == null || view.HasCaptionPlate)
+                    return;
+
+                var plate = UiRect("CaptionPlate", caption.parent);
+                plate.SetSiblingIndex(caption.GetSiblingIndex());
+                plate.anchorMin = caption.anchorMin;
+                plate.anchorMax = caption.anchorMax;
+                plate.offsetMin = new Vector2(-14f, -6f);
+                plate.offsetMax = new Vector2(14f, 6f);
+                var image = plate.gameObject.AddComponent<Image>();
+                image.sprite = ComicSpriteAsset("UI_Plate");
+                image.type = Image.Type.Sliced;
+                image.color = new Color(Ink.r, Ink.g, Ink.b, 0.92f);
+                image.raycastTarget = false;
+                plate.gameObject.SetActive(false);
+
+                // Текст поверх подложки — с отступами внутри неё.
+                var text = caption.GetComponent<TMP_Text>();
+                if (text != null)
+                {
+                    text.margin = new Vector4(10f, 2f, 10f, 2f);
+                    text.color = Color.white;
+                }
+
+                view.EditorSetupCaptionPlate(plate.gameObject);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
         /// Подпись на плашке-взрыве («Твой ход!», «+1000», награда за уровень): белая заглавными и крупнее — золотая 34
         /// терялась на голубой и оранжевой плашке. Повторный запуск ничего не меняет.
         /// </summary>
@@ -964,6 +1012,7 @@ namespace Zonk.Editor.Setup
             UpgradeHudRulesButton();
             UpgradeShopTabArrows();
             UpgradeResultsDoubleInRow();
+            UpgradeBurstCaptionPlate();
             AssetDatabase.SaveAssets();
 
             // Обычная кость без иконки: снять только её (принятые иконки остальных не трогаются).

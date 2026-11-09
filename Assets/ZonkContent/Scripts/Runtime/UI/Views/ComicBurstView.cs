@@ -19,6 +19,9 @@ namespace Zonk.UI.Views
         [SerializeField] private TMP_Text _word;
         [SerializeField] private TMP_Text _caption;
 
+        [Tooltip("Тёмная подложка под подписью: читается на плашке любого цвета. Пусто — подпись без подложки")]
+        [SerializeField] private GameObject _captionPlate;
+
         [Tooltip("Кольцо огня вокруг плашки: включается для горячих костей")]
         [SerializeField] private GameObject _fire;
 
@@ -37,6 +40,13 @@ namespace Zonk.UI.Views
             _caption = caption;
             _fire = fire;
         }
+
+        public bool HasCaptionPlate => _captionPlate != null;
+
+        public void EditorSetupCaptionPlate(GameObject plate)
+        {
+            _captionPlate = plate;
+        }
 #endif
 
         /// <param name="caption">Подпись под словом; пусто — без подписи.</param>
@@ -48,6 +58,8 @@ namespace Zonk.UI.Views
             _shape.color = color;
             _word.text = word;
             _caption.gameObject.SetActive(!string.IsNullOrEmpty(caption));
+            if (_captionPlate != null)
+                _captionPlate.SetActive(!string.IsNullOrEmpty(caption));
             _caption.text = caption;
             if (_fire != null)
                 _fire.SetActive(fire);
