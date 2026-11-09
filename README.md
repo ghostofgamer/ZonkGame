@@ -2699,3 +2699,12 @@ analytics.SetUserProperty("chapter", 3);   // свойство игрока: с�
 - Addressables: проверка дубликатов при каждом исправлении заводила новую группу «Duplicate Asset Isolation N» — теперь всё
   сливается в одну постоянную (`ZonkSetup.MergeDuplicateGroups`, меню `Zonk/Content/Merge Addressables Duplicate Groups`).
   Лишняя `Duplicate Asset Isolation1` слита.
+
+### 2026-11-09 (уровни качества)
+
+- Три уровня качества под `QualityService`: «Mobile» (телефоны), «Medium» (планшеты), «PC» (компьютеры) — меню
+  `Zonk/Setup/Create Quality Levels` (`ZonkSetup.Quality`, повторный запуск подгоняет числа заново).
+  Все три — на рендерере Mobile, принятом по снимкам: вид одинаковый, разница в разрешении (0.8 / 1 / 1), сглаживании
+  (2× / 2× / 4×), карте теней (1024 / 2048 / 2048), мягких тенях (только PC) и источниках света на объект (2 / 3 / 4).
+  Тени до 12 м вместо 50 (стол в паре метров). URP-ассеты: `Assets/Settings/Mobile_RPAsset`, `Zonk_Medium_RPAsset`, `Zonk_High_RPAsset`.
+- Шаблон: обновлён комментарий `QualityService.LevelNameFor` — перенести в GameBase.
