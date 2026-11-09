@@ -2590,3 +2590,18 @@ analytics.SetUserProperty("chapter", 3);   // свойство игрока: с�
   на край аватарки как раньше. Импорт рамок — до 512 (`ZonkSetup.FrameLookSize`), чтобы 320 не ужималось.
   Аватарка в главном меню опущена (`MenuAvatarTop`), чтобы выступ рамки не уходил за край экрана.
 - Готовые префабы правит `Zonk/Setup/Apply Comic UI` (`UpgradeAvatarFrameRect`). Лист: `Test/ramki_vse.png`.
+
+### 2026-11-09 (снимки игры, аватар в партии, итоги)
+
+- Снимки настоящей игры без человека: `Zonk/Debug/Capture Shots` или из консоли при закрытом Unity
+  `Unity -batchmode -projectPath . -executeMethod Zonk.Editor.Setup.ZonkShots.CaptureCli [-shotSize 1920x1080]`.
+  Игра идёт с Bootstrap, за игрока ходит ИИ (`Zonk.Utils.DebugAutopilot`, только в редакторе), драйвер проходит
+  меню → кампания → партия → итоги и пишет кадры в `Test/shots/` (в git не попадает). Незнакомое окно снимается и закрывается
+  кнопкой «Назад». Сохранение копируется до запуска и возвращается после (и при следующей загрузке редактора, если он упал).
+- Партия: в табличке игрока аккаунта — его аватар с рамкой (`HudPlayerPanel.ShowOwnAvatar`, копия `Parts/PlayerAvatar`
+  в `Parts/HudPlayerPanel`, объект `Avatar`). У соперника — портрет, у второго игрока за тем же устройством — пусто.
+- Итоги: при большом числе строк (звёзды, достижения) кнопки уходили за нижний край экрана. Список строк (`Lines`)
+  теперь сжимается и обрезается (`RectMask2D`), видно 3 строки про заработанное и «…и ещё N».
+- Очки над отложенными костями ставятся и на канвасе с камерой (`MatchHudWindow.PopupAsync`), не только на экранном.
+- Префабы правит `Zonk/Setup/Apply Comic UI` или отдельно `Zonk/Setup/Upgrade Match HUD and Results`.
+  Снимки: `Test/hud_avatarka.png`, `Test/itogi_knopki.png`.

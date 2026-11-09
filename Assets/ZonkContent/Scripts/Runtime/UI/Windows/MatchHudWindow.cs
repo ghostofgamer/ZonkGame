@@ -73,6 +73,7 @@ namespace Zonk.UI.Windows
         public event Action PauseRequested;
 
         private bool _hintHidden;
+        private Canvas _canvas;
 
         /// <summary>Кнопка «Бросить»: на неё показывает обучение.</summary>
         public RectTransform RollButton => (RectTransform)_roll.transform;
@@ -83,6 +84,7 @@ namespace Zonk.UI.Windows
         /// <summary>Спрятать строку подсказки на время подсказки обучения: она стоит на том же месте.</summary>
         public void SetHintHidden(bool hidden)
         {
+            _canvas = GetComponentInParent<Canvas>();
             _hintHidden = hidden;
             _hint.gameObject.SetActive(!hidden);
             if (_hintPlate != null)
@@ -101,6 +103,7 @@ namespace Zonk.UI.Windows
         public void EditorSetup(HudPlayerPanel[] players, TMP_Text turn, TMP_Text hint, UiButtonView roll, UiButtonView bank,
             UiButtonView pause, UiButtonView phrasesButton, RectTransform phrasesPanel, UiButtonView phraseTemplate)
         {
+            _canvas = GetComponentInParent<Canvas>();
             _players = players;
             _turn = turn;
             _hint = hint;
@@ -129,6 +132,7 @@ namespace Zonk.UI.Windows
 
         private void Awake()
         {
+            _canvas = GetComponentInParent<Canvas>();
             if (_turnPlate != null)
                 _turnPlateNormal = _turnPlate.color;
             if (_burst != null)
@@ -175,6 +179,14 @@ namespace Zonk.UI.Windows
                 _players[i].SetCounting(_feel.BankCountDuration, _feel.CountPunch, _feel.CountPunchDuration);
                 _players[i].SetPlayer(participants[i].Name, participants[i].Color);
                 _players[i].SetPortrait(participants[i].Opponent != null ? participants[i].Opponent.Portrait : null);
+                // Первый человек — игрок аккаунта: его аватар и рамка. Второй за тем же устройством своего облика не имеет.
+                if (participants[i].Opponent == null)
+                {
+                    if (i == 0)
+                        _players[i].ShowOwnAvatar();
+                    else
+                        _players[i].HideAvatar();
+                }
             }
         }
 
@@ -258,7 +270,10 @@ namespace Zonk.UI.Windows
                 return;
 
             var rect = (RectTransform)transform;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, screen, null, out var local))
+            // Камера канваса: у экранного (Overlay) — null, у канваса на камере — она (снимки игры, будущий вид).
+            var root = _canvas != null ? _canvas.rootCanvas : null;
+            var uiCamera = root != null && root.renderMode != RenderMode.ScreenSpaceOverlay ? root.worldCamera : null;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, screen, uiCamera, out var local))
                 return;
 
             // Точка относительно центра окна, не ближе к краю, чем полнадписи: на узком экране не вылезает.

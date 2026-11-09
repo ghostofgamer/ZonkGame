@@ -249,6 +249,15 @@ namespace Zonk.MatchFlow
                             () => _reactions.Fire(index, MatchEventType.Thinking, null)));
                         break;
                     default:
+#if UNITY_EDITOR
+                        // Снимки игры (Zonk/Debug/Capture Shots): за человека ходит ИИ, остальное как у человека.
+                        if (Zonk.Utils.DebugAutopilot.Enabled)
+                        {
+                            controllers.Add(new AiPlayerController(AiProfile.CreateDefault(), _config.DefaultAiThinkDelay,
+                                new SplitMixRandom(seed * 31 + (ulong)i + 7), _table.Dice, () => _settings.Speed, null));
+                            break;
+                        }
+#endif
                         // Remote появится вместе с онлайном; до тех пор все люди играют с этого экрана.
                         controllers.Add(new LocalPlayerController(hud, _table.Dice, _presenter, _kit, HintProfile(participants)));
                         break;

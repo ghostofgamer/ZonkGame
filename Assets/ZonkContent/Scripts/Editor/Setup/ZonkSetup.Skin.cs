@@ -419,6 +419,8 @@ namespace Zonk.Editor.Setup
             UpgradeResults(burst);
             UpgradeOpponentRowPart();
             UpgradeHudPanelPart();
+            UpgradeHudPanelAvatar();
+            UpgradeResultsLines();
             UpgradeShopCardPart();
             UpgradeEquippedMarks();
             UpgradeAvatarFrameRect();

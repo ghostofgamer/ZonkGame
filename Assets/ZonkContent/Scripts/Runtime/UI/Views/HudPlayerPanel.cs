@@ -13,6 +13,9 @@ namespace Zonk.UI.Views
         [SerializeField] private TMP_Text _score;
         [SerializeField] private Image _portrait;
 
+        [Tooltip("Аватар с рамкой игрока (деталь Parts/PlayerAvatar); в старой детали пусто — места нет")]
+        [SerializeField] private PlayerAvatarView _avatar;
+
         private readonly CountingNumber _counter = new CountingNumber();
         private string _goalSuffix;
         private int _activeState = -1;
@@ -43,7 +46,35 @@ namespace Zonk.UI.Views
 
             _portrait.sprite = portrait;
             _portrait.gameObject.SetActive(portrait != null);
+            if (portrait != null && _avatar != null)
+                _avatar.gameObject.SetActive(false);
         }
+
+        /// <summary>Аватар и рамка, надетые у игрока аккаунта (на месте портрета). Без детали — ничего.</summary>
+        public void ShowOwnAvatar()
+        {
+            if (_avatar == null)
+                return;
+
+            if (_portrait != null)
+                _portrait.gameObject.SetActive(false);
+            _avatar.gameObject.SetActive(true);
+            _avatar.ShowEquipped();
+        }
+
+        /// <summary>Место аватара пустое (второй игрок за этим же устройством).</summary>
+        public void HideAvatar()
+        {
+            if (_avatar != null)
+                _avatar.gameObject.SetActive(false);
+        }
+
+#if UNITY_EDITOR
+        public void EditorSetupAvatar(PlayerAvatarView avatar)
+        {
+            _avatar = avatar;
+        }
+#endif
 
         /// <summary>Цель партии рядом со счётом: «600 / 4000». Строка собирается один раз.</summary>
         public void SetGoal(int goal)

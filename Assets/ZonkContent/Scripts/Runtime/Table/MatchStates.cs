@@ -277,7 +277,7 @@ namespace Zonk.Table
                 _table.Sound.Play(Sfx.Coin);
 
             // Окно не резиновое: показываем первые, про остальные говорим числом. Всё уже выдано.
-            const int visible = 4;
+            const int visible = 3;
             for (var i = 0; i < lines.Count && i < visible; i++)
                 screen.AddLine(lines[i], UiColors.Gold);
             if (lines.Count > visible)

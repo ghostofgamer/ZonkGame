@@ -265,6 +265,88 @@ namespace Zonk.Editor.Setup
             return changed;
         }
 
+        /// <summary>
+        /// Табличка игрока в партии: аватар с рамкой игрока аккаунта на месте портрета (копия Parts/PlayerAvatar, скрыта —
+        /// включает HudPlayerPanel.ShowOwnAvatar). Рамка выходит за табличку, как в меню. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeHudPanelAvatar()
+        {
+            var path = PartsFolder + "/HudPlayerPanel.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var avatarPart = PlayerAvatarPart();
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var panel = root.GetComponent<HudPlayerPanel>();
+                if (panel == null || root.transform.Find("Avatar") != null)
+                    return;
+
+                var avatar = (GameObject)PrefabUtility.InstantiatePrefab(avatarPart, root.transform);
+                avatar.name = "Avatar";
+                var rect = (RectTransform)avatar.transform;
+                Corner(rect, new Vector2(0f, 0.5f), new Vector2(92f, 92f), new Vector2(16f, 0f));
+                var layout = avatar.GetComponent<LayoutElement>();
+                if (layout != null)
+                    layout.ignoreLayout = true;
+                // В партии аватар не кнопка: нажатие по табличке ничего не делает.
+                var button = avatar.GetComponent<Button>();
+                if (button != null)
+                    button.enabled = false;
+                var hit = avatar.GetComponent<Image>();
+                if (hit != null)
+                    hit.raycastTarget = false;
+                avatar.SetActive(false);
+
+                panel.EditorSetupAvatar(avatar.GetComponent<PlayerAvatarView>());
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
+        /// Итоги: список строк (счёт, звёзды, достижения) сжимается и обрезается, если не влезает, — кнопки всегда
+        /// остаются в окне. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeResultsLines()
+        {
+            var path = Prefabs + "/UI/ResultsWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var lines = FindDeep(root.transform, "Lines") as RectTransform;
+                if (lines == null || lines.GetComponent<RectMask2D>() != null)
+                    return;
+
+                lines.gameObject.AddComponent<RectMask2D>();
+                var layout = lines.GetComponent<LayoutElement>() ?? lines.gameObject.AddComponent<LayoutElement>();
+                layout.minHeight = 120f;
+                layout.flexibleHeight = 0f;
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>Только эти два шага, без полного Apply Comic UI (из консоли или меню).</summary>
+        [MenuItem("Zonk/Setup/Upgrade Match HUD and Results", priority = 5)]
+        public static void UpgradeHudAndResultsMenu()
+        {
+            _ui = AssetDatabase.LoadAssetAtPath<Zonk.UI.UiConfig>(ConfigsFolder + "/Ui/UiConfig.asset");
+            UpgradeHudPanelAvatar();
+            UpgradeResultsLines();
+            AssetDatabase.SaveAssets();
+        }
+
         /// <summary>Табличка игрока: крупный счёт. Деталь генератор не пересоздаёт, поэтому правится здесь.</summary>
         private static void UpgradeHudPanelPart()
         {
