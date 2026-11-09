@@ -433,6 +433,8 @@ namespace Zonk.Editor.Setup
             UpgradeMainMenu();
             UpgradeMainMenuFit();
             UpgradeMainMenuIcons();
+            UpgradeShopCardState();
+            UpgradeTalentSelection();
         }
 
         private static void SkinPrefab(string path, List<KeyValuePair<Color, Color>> map)

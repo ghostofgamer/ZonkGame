@@ -38,9 +38,17 @@ namespace Zonk.Editor.Setup
         private const string SizeKey = "ZonkShots.Size";
         private const string BootstrapScene = "Assets/ZonkContent/Scenes/Bootstrap.unity";
 
-        private const float MatchEvery = 1.2f;
-        private const int MatchShotsMax = 80;
+        private const float MatchEvery = 1.0f;
+        private const int MatchShotsMax = 120;
         private const float TimeLimit = 600f;
+        private const float TimeScale = 3f;
+
+        /// <summary>Обход меню: первый заход — кампания, дальше каждое окно по очереди (снимок, «Назад»), в конце — выход.</summary>
+        private static readonly string[] Tour =
+        {
+            "_campaign", "_shop", "_quests", "_tower", "_endlessRun", "_dice", "_hotSeat", "_leaderboards", "_settings",
+            "_rules", "_chest", "_season", "_avatar",
+        };
 
         private static float _started;
         private static float _stepSince;
@@ -52,6 +60,7 @@ namespace Zonk.Editor.Setup
         private static int _resultsStage;
         private static int _menuVisits;
         private static int _campaignVisits;
+        private static int _backPresses;
         private static bool _menuHandled;
         private static float _finishAt = -1f;
         private static readonly HashSet<string> _taken = new HashSet<string>();
@@ -119,6 +128,8 @@ namespace Zonk.Editor.Setup
             if (change == PlayModeStateChange.EnteredPlayMode)
             {
                 DebugAutopilot.Enabled = true;
+                // Партия втрое быстрее: снимки за пару минут, а не за шесть. Кадры те же, только реже между ними.
+                Time.timeScale = TimeScale;
                 _started = Time.realtimeSinceStartup;
                 _stepSince = _started;
                 _taken.Clear();
@@ -131,6 +142,7 @@ namespace Zonk.Editor.Setup
             {
                 EditorApplication.update -= Tick;
                 DebugAutopilot.Enabled = false;
+                Time.timeScale = 1f;
                 SessionState.SetBool(ActiveKey, false);
                 RestoreSave();
                 Debug.Log("[Shots] done → " + Path.GetFullPath(Folder));
@@ -187,6 +199,7 @@ namespace Zonk.Editor.Setup
                 _stepSince = now;
                 _resultsStage = 0;
                 _menuHandled = false;
+                _backPresses = 0;
             }
 
             if (top == null)
@@ -196,24 +209,27 @@ namespace Zonk.Editor.Setup
             switch (top)
             {
                 case MainMenuWindow _:
-                    // Первый заход — кампания, второй (после итогов) — магазин, третий — конец.
-                    if (age > 3f && !_menuHandled)
+                    // Обход: первый заход — кампания, потом каждое окно меню (Tour), в конце — выход.
+                    // Кнопка не сработала (режим закрыт, кнопки нет) — меню осталось: через 5 с к следующей.
+                    if (_menuHandled && age > 5f)
+                    {
+                        _menuHandled = false;
+                        _stepSince = now;
+                        break;
+                    }
+
+                    if (age > 2.5f && !_menuHandled)
                     {
                         _menuHandled = true;
                         if (_menuVisits == 0)
-                        {
                             Shot("01_menu");
-                            Click(top, "_campaign");
-                        }
                         else if (_menuVisits == 1)
-                        {
                             Shot("85_menu_after");
-                            Click(top, "_shop");
-                        }
+
+                        if (_menuVisits < Tour.Length)
+                            Click(top, Tour[_menuVisits]);
                         else
-                        {
                             _finishAt = now + 0.5f;
-                        }
 
                         _menuVisits++;
                     }
@@ -258,7 +274,16 @@ namespace Zonk.Editor.Setup
                 default:
                     if (age > 2.5f)
                     {
-                        Shot("50_window_" + top.GetType().Name + "_" + _taken.Count);
+                        // Снимок один раз на окно; «Назад» не закрывает трижды подряд — окно без выхода, конец обхода.
+                        if (_backPresses == 0)
+                            Shot("50_" + top.GetType().Name);
+                        if (++_backPresses > 3)
+                        {
+                            Debug.LogWarning("[Shots] window does not close: " + top.GetType().Name);
+                            _finishAt = now + 0.2f;
+                            break;
+                        }
+
                         PressBack(top);
                         _stepSince = now;
                     }
@@ -314,7 +339,7 @@ namespace Zonk.Editor.Setup
         private static void Click(UiWindow window, string field)
         {
             var info = FindField(window.GetType(), field);
-            var view = info != null ? info.GetValue(window) as UiButtonView : null;
+            var view = info != null ? info.GetValue(window) as Component : null;
             var button = view != null ? view.GetComponentInChildren<Button>(true) : null;
             if (button == null)
             {

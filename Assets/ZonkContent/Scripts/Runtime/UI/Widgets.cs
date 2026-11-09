@@ -99,13 +99,17 @@ namespace Zonk.UI
             rect.anchorMin = rect.anchorMax = Vector2.zero;
             rect.sizeDelta = new Vector2(520, 110);
             label.text = text;
+            // Камера канваса: у экранного — null, у канваса на камере — она. Раз на облачко, не каждый кадр.
+            var canvas = canvasRoot.GetComponentInParent<Canvas>();
+            var root = canvas != null ? canvas.rootCanvas : null;
+            var uiCamera = root != null && root.renderMode != RenderMode.ScreenSpaceOverlay ? root.worldCamera : null;
 
             try
             {
                 var time = 0f;
                 while (time < duration)
                 {
-                    Follow(canvasRoot, camera, anchor, rect);
+                    Follow(canvasRoot, camera, uiCamera, anchor, rect);
                     await UniTask.Yield(PlayerLoopTiming.Update, ct);
                     time += Time.deltaTime;
                 }
@@ -117,13 +121,13 @@ namespace Zonk.UI
             }
         }
 
-        private static void Follow(RectTransform canvasRoot, Camera camera, Transform anchor, RectTransform rect)
+        private static void Follow(RectTransform canvasRoot, Camera camera, Camera uiCamera, Transform anchor, RectTransform rect)
         {
             if (anchor == null || camera == null)
                 return;
 
             var screen = camera.WorldToScreenPoint(anchor.position);
-            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRoot, screen, null, out var local))
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRoot, screen, uiCamera, out var local))
                 rect.anchoredPosition = local + canvasRoot.rect.size * 0.5f;
         }
     }

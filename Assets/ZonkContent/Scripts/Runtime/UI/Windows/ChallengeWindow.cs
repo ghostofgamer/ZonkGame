@@ -37,6 +37,12 @@ namespace Zonk.UI.Windows
         // Левый отступ текста с портретом (из префаба): без портрета текст расширяется на его место.
         private float _bodyLeft = -1f;
 
+        // Высота панели из префаба: больше неё окно не растёт, короткий текст — панель ниже (без пустого поля).
+        private float _panelHeight = -1f;
+
+        [Tooltip("Наименьшая высота панели: без портрета и с портретом")]
+        [SerializeField] private Vector2 _minPanelHeight = new Vector2(440f, 600f);
+
 #if UNITY_EDITOR
         public void EditorSetup(TMP_Text title, Image portrait, TMP_Text body, ScrollRect scroll, UiButtonView primary,
             UiButtonView secondary, UiButtonView back)
@@ -54,7 +60,11 @@ namespace Zonk.UI.Windows
         private void Awake()
         {
             if (_scroll != null)
+            {
                 _bodyLeft = ((RectTransform)_scroll.transform).offsetMin.x;
+                if (_scroll.transform.parent is RectTransform panel)
+                    _panelHeight = panel.sizeDelta.y;
+            }
             _primary.OnClick(() => _choice.Set(ChallengeChoice.Primary));
             if (_secondary != null)
                 _secondary.OnClick(() => _choice.Set(ChallengeChoice.Secondary));
@@ -92,7 +102,22 @@ namespace Zonk.UI.Windows
                 var right = -rect.offsetMax.x;
                 rect.offsetMin = new Vector2(portrait != null || _bodyLeft < 0f ? _bodyLeft : right, rect.offsetMin.y);
                 _scroll.verticalNormalizedPosition = 1f;
+                FitPanel(rect, portrait != null);
             }
+        }
+
+        /// <summary>Панель по тексту: короткое описание — окно ниже, длинное — до высоты из префаба и прокрутка.</summary>
+        private void FitPanel(RectTransform list, bool withPortrait)
+        {
+            var panel = list.parent as RectTransform;
+            if (panel == null || _panelHeight <= 0f || panel.anchorMin != panel.anchorMax)
+                return;
+
+            var width = panel.sizeDelta.x - list.offsetMin.x + list.offsetMax.x - 24f;
+            var text = _body.GetPreferredValues(_body.text, Mathf.Max(100f, width), 0f).y;
+            var chrome = list.offsetMin.y - list.offsetMax.y + 24f;
+            var min = withPortrait ? _minPanelHeight.y : _minPanelHeight.x;
+            panel.sizeDelta = new Vector2(panel.sizeDelta.x, Mathf.Clamp(text + chrome, min, _panelHeight));
         }
 
         public UniTask<ChallengeChoice> WaitChoiceAsync(CancellationToken ct)

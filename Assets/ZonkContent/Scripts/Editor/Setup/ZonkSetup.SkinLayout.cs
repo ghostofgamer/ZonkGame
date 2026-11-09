@@ -546,6 +546,69 @@ namespace Zonk.Editor.Setup
             }
         }
 
+        /// <summary>
+        /// Выбранный талант: золотой обод поверх узла, а не золотая плашка под ним (просвечивала, белое название не читалось).
+        /// Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeTalentSelection()
+        {
+            var path = PartsFolder + "/TalentNode.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var selected = root.transform.Find("Selected") as RectTransform;
+                var image = selected != null ? selected.GetComponent<Image>() : null;
+                if (image == null || !image.fillCenter && selected.GetSiblingIndex() == root.transform.childCount - 1)
+                    return;
+
+                image.sprite = ComicSpriteAsset("UI_Plate");
+                image.type = Image.Type.Sliced;
+                image.fillCenter = false;
+                image.pixelsPerUnitMultiplier = 2.2f;
+                image.color = _ui.Palette.Gold;
+                selected.offsetMin = new Vector2(-6f, -6f);
+                selected.offsetMax = new Vector2(6f, 6f);
+                selected.SetAsLastSibling();
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>Статус на карточке магазина («Есть», «Выбрано») жирный и крупнее: был мелкий и серый. Повторный запуск ничего не меняет.</summary>
+        private static void UpgradeShopCardState()
+        {
+            var path = PartsFolder + "/ShopCard.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var state = FindDeep(root.transform, "State") as RectTransform;
+                var text = state != null ? state.GetComponent<TMP_Text>() : null;
+                if (text == null || text.font == _ui.BoldFont)
+                    return;
+
+                text.font = _ui.BoldFont;
+                text.fontSharedMaterial = _ui.BoldFont.material;
+                text.enableAutoSizing = true;
+                text.fontSizeMin = 16f;
+                text.fontSizeMax = 24f;
+                state.sizeDelta = new Vector2(state.sizeDelta.x, 30f);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         /// <summary>Меню: панель по высоте кнопок, 800 (было 860 и пустая полоса внизу). Повторный запуск ничего не меняет.</summary>
         private static void UpgradeMainMenuFit()
         {
@@ -705,7 +768,14 @@ namespace Zonk.Editor.Setup
             UpgradeButtonPress();
             UpgradeMainMenuFit();
             UpgradeMainMenuIcons();
+            UpgradeShopCardState();
+            UpgradeTalentSelection();
             AssetDatabase.SaveAssets();
+
+            // Обычная кость без иконки: снять только её (принятые иконки остальных не трогаются).
+            var standard = AssetDatabase.LoadAssetAtPath<Zonk.Configs.DieConfig>(ConfigsFolder + "/Dice/Die_standard.asset");
+            if (standard != null && standard.Icon == null)
+                BakeStandardDieIconMenu();
         }
 
         /// <summary>Табличка игрока: крупный счёт. Деталь генератор не пересоздаёт, поэтому правится здесь.</summary>

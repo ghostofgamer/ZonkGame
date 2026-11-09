@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using Base.Services.Haptics;
 using Zenject;
 using Zonk.Configs;
@@ -148,6 +149,25 @@ namespace Zonk.UI.Windows
                 _language.Setup(LanguageWindow.NativeName(code, Localization), _uiConfig != null ? _uiConfig.FlagOf(code) : null, false,
                     () => ChooseLanguageAsync().Forget());
             }
+
+            FitPanel();
+        }
+
+        /// <summary>
+        /// Панель по высоте видимых кнопок: вибрация и подсказка есть не везде, без них внизу оставалась пустая полоса.
+        /// Раскладка — столбец с заголовком внутри панели; другой вёрстки (снимок, ручная правка) не трогаем.
+        /// </summary>
+        private void FitPanel()
+        {
+            var column = _title != null ? _title.transform.parent as RectTransform : null;
+            var panel = column != null ? column.parent as RectTransform : null;
+            if (panel == null || column.GetComponent<VerticalLayoutGroup>() == null || panel.anchorMin != panel.anchorMax)
+                return;
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(column);
+            var height = LayoutUtility.GetPreferredHeight(column);
+            if (height > 0f)
+                panel.sizeDelta = new Vector2(panel.sizeDelta.x, height);
         }
 
         private async UniTaskVoid ChooseLanguageAsync()

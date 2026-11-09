@@ -60,6 +60,14 @@ namespace Zonk.Editor.Setup
             Debug.Log("[Zonk] Hand look icons baked: " + baked + ". Without a model (no icon): " + string.Join(", ", skipped));
         }
 
+        /// <summary>Только обычная кость: у неё иконки не было — пустая карточка в «Моих костях». Принятые иконки особых не трогаются.</summary>
+        [MenuItem("Zonk/Art/Bake Standard Die Icon", priority = 45)]
+        public static void BakeStandardDieIconMenu()
+        {
+            var baked = BakeShopIcons(out var skipped, "die_standard");
+            Debug.Log("[Zonk] Standard die icon baked: " + baked + ". Without a model (no icon): " + string.Join(", ", skipped));
+        }
+
         /// <param name="onlyPrefixes">Снимать только предметы с ID на эти приставки; пусто — все.</param>
         public static int BakeShopIcons(out List<string> skipped, params string[] onlyPrefixes)
         {
@@ -183,7 +191,10 @@ namespace Zonk.Editor.Setup
             switch (config)
             {
                 case DieConfig die:
-                    subject = MeshSubject("Die", die.LookMesh != null ? die.LookMesh : dieMesh, die.LookMaterial, die.LookAccent);
+                    // Обычная кость своего материала не имеет (вид даёт скин костей): материал префаба кости.
+                    var dieMaterial = die.LookMaterial != null ? die.LookMaterial
+                        : AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "/Dice/Die.prefab")?.GetComponentInChildren<MeshRenderer>(true)?.sharedMaterial;
+                    subject = MeshSubject("Die", die.LookMesh != null ? die.LookMesh : dieMesh, dieMaterial, die.LookAccent);
                     break;
 
                 case CosmeticItemConfig cosmetic:

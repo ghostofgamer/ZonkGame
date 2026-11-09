@@ -77,6 +77,13 @@ namespace Zonk.UI.Views
             SetSelected(false);
         }
 
+        /// <summary>Цвет статуса: надето — белый на оранжевой карточке, есть — зелёный, продаётся — обычный. Видно с первого взгляда.</summary>
+        public void SetStateColor(Color color)
+        {
+            if (_state != null)
+                _state.color = color;
+        }
+
         /// <summary>Только что надето: отметка «влетает» с отскоком.</summary>
         public void Celebrate()
         {

@@ -367,6 +367,7 @@ namespace Zonk.UI.Windows
                 var card = Instantiate(_cardPrefab, _items);
                 card.gameObject.SetActive(true);
                 card.Setup(name, icon, price, state, color, onClick, equipped);
+                card.SetStateColor(equipped ? Color.white : string.IsNullOrEmpty(price) ? UiColors.Good : UiColors.Text);
                 if (equipped && item == _justEquipped)
                     card.Celebrate();
                 _cards[item] = card;
