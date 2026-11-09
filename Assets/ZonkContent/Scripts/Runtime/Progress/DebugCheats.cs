@@ -8,6 +8,7 @@ namespace Zonk.Progress
     {
 #if UNITY_EDITOR
         public const string UnlockAllKey = "Zonk.Cheats.UnlockAll";
+        public const string NoPurchasesKey = "Zonk.Cheats.NoPurchases";
 
         /// <summary>Разрыв в очках при мгновенном конце партии: поражение покажет «Не хватило N очков».</summary>
         public const int ForcedMargin = 350;
@@ -27,6 +28,22 @@ namespace Zonk.Progress
             {
 #if UNITY_EDITOR
                 return UnityEditor.EditorPrefs.GetBool(UnlockAllKey, false);
+#else
+                return false;
+#endif
+            }
+        }
+
+        /// <summary>
+        /// «Без покупок» — магазин как на площадке без оплаты (VK, RuStore): вещи только за деньги скрыты, вкладки монет нет.
+        /// Заглушка в редакторе покупки разрешает всегда, иначе это не проверить.
+        /// </summary>
+        public static bool NoPurchases
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return UnityEditor.EditorPrefs.GetBool(NoPurchasesKey, false);
 #else
                 return false;
 #endif

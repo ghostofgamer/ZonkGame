@@ -202,7 +202,8 @@ namespace Zonk.UI.Windows
             _back.SetText(T("ui.back"));
             _slots = _content.All<CosmeticSlotConfig>().FindAll(s => s.ShowInShop);
             _slots.Sort((a, b) => a.Order.CompareTo(b.Order));
-            _themes = _content.All<ThemeSetConfig>();
+            // Только за деньги на площадке без покупок — не показываем (полученное — всегда).
+            _themes = _content.All<ThemeSetConfig>().FindAll(t => _inventory.IsOwned(t) || _shop.IsObtainable(t.Price));
             _themes.Sort((a, b) => a.Order.CompareTo(b.Order));
             _coinPacks = _content.All<CoinPackConfig>();
             _coinPacks.Sort((a, b) => a.Order.CompareTo(b.Order));
@@ -218,7 +219,7 @@ namespace Zonk.UI.Windows
             }
 
             // Вкладка особых костей: за монеты, рекламу, покупку или победу над соперником.
-            _shopDice = _content.All<DieConfig>().FindAll(d => d.IsSpecial && !d.RunOnly);
+            _shopDice = _content.All<DieConfig>().FindAll(d => d.IsSpecial && !d.RunOnly && (_inventory.IsOwned(d) || _shop.IsObtainable(d.Price)));
             _shopDice.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             if (_shopDice.Count > 0)
             {
@@ -337,7 +338,7 @@ namespace Zonk.UI.Windows
             IReadOnlyList<ContentConfig> entries = _themes;
             if (slot != null)
             {
-                var items = _content.All<CosmeticItemConfig>().FindAll(i => i.TabSlot == slot && (!i.HiddenInShop || _inventory.IsOwned(i)));
+                var items = _content.All<CosmeticItemConfig>().FindAll(i => i.TabSlot == slot && (_inventory.IsOwned(i) || !i.HiddenInShop && _shop.IsObtainable(i.Price)));
                 items.Sort((a, b) => a.Order.CompareTo(b.Order));
                 entries = items;
             }

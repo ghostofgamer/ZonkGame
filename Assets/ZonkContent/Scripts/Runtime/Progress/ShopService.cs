@@ -56,7 +56,39 @@ namespace Zonk.Progress
         }
 
         /// <summary>На площадке есть покупки за деньги.</summary>
-        public bool IsPurchaseAvailable => _purchases.IsAvailable;
+        public bool IsPurchaseAvailable => _purchases.IsAvailable && !DebugCheats.NoPurchases;
+
+        /// <summary>
+        /// Вещь можно получить на этой площадке: бесплатна, за монеты, за рекламу, «за игру» или за деньги там, где покупки
+        /// есть. Только за деньги без покупок (VK, RuStore до подключения оплаты) — нет: магазин её не показывает,
+        /// а полученную раньше показывает всегда. Реклама считается доступной, даже если ролик ещё не загрузился.
+        /// </summary>
+        public bool IsObtainable(Price price)
+        {
+            if (price == null || price.IsFree)
+                return true;
+
+            for (var i = 0; i < price.Options.Count; i++)
+            {
+                switch (price.Options[i])
+                {
+                    case PurchasePriceOption purchase:
+                        if (IsOptionAvailable(purchase))
+                            return true;
+                        break;
+                    case CurrencyPriceOption currency:
+                        if (currency.Currency != null)
+                            return true;
+                        break;
+                    case null:
+                        break;
+                    default:
+                        return true;
+                }
+            }
+
+            return false;
+        }
 
         /// <summary>Цена за монеты со скидкой таланта (ShopCoinDiscountPercent, не больше 50%).</summary>
         public int CoinPrice(CurrencyPriceOption option)
@@ -77,7 +109,7 @@ namespace Zonk.Progress
                 case RewardedAdPriceOption _:
                     return _rewards.CanOffer;
                 case PurchasePriceOption purchase:
-                    return _purchases.IsAvailable && !string.IsNullOrEmpty(purchase.ProductId);
+                    return IsPurchaseAvailable && !string.IsNullOrEmpty(purchase.ProductId);
                 default:
                     return false;
             }

@@ -38,6 +38,7 @@ namespace Zonk.Editor.Setup
         private const string SizeKey = "ZonkShots.Size";
         private const string PlanKey = "ZonkShots.Plan";
         private const string LangKey = "ZonkShots.Lang";
+        private const string NoPurchasesKey = "ZonkShots.NoPurchases";
         private static bool _languageSet;
 
         /// <summary>Партия вдвоём вместо кампании (-shotPlan hotseat): плашка хода, стаканы и руки двух игроков.</summary>
@@ -84,6 +85,8 @@ namespace Zonk.Editor.Setup
         public static void Capture()
         {
             SessionState.SetString(PlanKey, "tour");
+            SessionState.SetString(LangKey, string.Empty);
+            SessionState.SetBool(NoPurchasesKey, false);
             Start(false, new Vector2Int(1920, 1080));
         }
 
@@ -93,9 +96,12 @@ namespace Zonk.Editor.Setup
             var size = new Vector2Int(1920, 1080);
             SessionState.SetString(PlanKey, "tour");
             SessionState.SetString(LangKey, string.Empty);
+            SessionState.SetBool(NoPurchasesKey, false);
             var args = Environment.GetCommandLineArgs();
             for (var i = 0; i < args.Length - 1; i++)
             {
+                if (args[i] == "-shotNoPurchases")
+                    SessionState.SetBool(NoPurchasesKey, true);
                 if (args[i] == "-shotLang")
                     SessionState.SetString(LangKey, args[i + 1]);
                 if (args[i] == "-shotPlan")
@@ -129,6 +135,12 @@ namespace Zonk.Editor.Setup
             SessionState.SetBool(ActiveKey, true);
             SessionState.SetBool(ExitKey, exitAfter);
             SessionState.SetString(SizeKey, size.x + "x" + size.y);
+            // Магазин «как на VK»: галочка читов на время снимков, потом прежнее значение.
+            if (SessionState.GetBool(NoPurchasesKey, false))
+            {
+                SessionState.SetBool(NoPurchasesKey + ".Prev", EditorPrefs.GetBool(Zonk.Progress.DebugCheats.NoPurchasesKey, false));
+                EditorPrefs.SetBool(Zonk.Progress.DebugCheats.NoPurchasesKey, true);
+            }
             EditorSceneManager.OpenScene(BootstrapScene);
             EditorApplication.isPlaying = true;
         }
@@ -158,6 +170,8 @@ namespace Zonk.Editor.Setup
                 Time.timeScale = 1f;
                 SessionState.SetBool(ActiveKey, false);
                 RestoreSave();
+                if (SessionState.GetBool(NoPurchasesKey, false))
+                    EditorPrefs.SetBool(Zonk.Progress.DebugCheats.NoPurchasesKey, SessionState.GetBool(NoPurchasesKey + ".Prev", false));
                 Debug.Log("[Shots] done → " + Path.GetFullPath(Folder));
                 if (SessionState.GetBool(ExitKey, false))
                     EditorApplication.Exit(0);

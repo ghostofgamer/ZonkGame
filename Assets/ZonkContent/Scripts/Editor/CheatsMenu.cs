@@ -32,6 +32,24 @@ namespace Zonk.Editor
             return true;
         }
 
+        private const string NoPurchasesPath = Root + "No Purchases (VK, RuStore)";
+
+        [MenuItem(NoPurchasesPath, priority = 1)]
+        private static void ToggleNoPurchases()
+        {
+            var value = !EditorPrefs.GetBool(DebugCheats.NoPurchasesKey, false);
+            EditorPrefs.SetBool(DebugCheats.NoPurchasesKey, value);
+            Menu.SetChecked(NoPurchasesPath, value);
+            Debug.Log("[Cheats] No Purchases: " + (value ? "ON" : "OFF") + " (reopen the shop to refresh)");
+        }
+
+        [MenuItem(NoPurchasesPath, true)]
+        private static bool ValidateNoPurchases()
+        {
+            Menu.SetChecked(NoPurchasesPath, EditorPrefs.GetBool(DebugCheats.NoPurchasesKey, false));
+            return true;
+        }
+
         // Горячие клавиши: F7 и F8, когда игра запущена.
         [MenuItem(Root + "Win Current Match _F7", priority = 10)]
         private static void WinMatch()
