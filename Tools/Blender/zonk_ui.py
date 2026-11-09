@@ -419,6 +419,39 @@ def level_badge():
                    (np.array([0.72, 0.72, 0.72]), smooth(0, ring)), (np.array([1.0, 1.0, 1.0]), smooth(0, shine)))
 
 
+def check_badge():
+    """Отметка «надето» 128×128: золотая розетка с контуром и тенью, зелёный круг, белая галочка с контуром, блик."""
+    size = 128
+    x, y = grid(size, size)
+    rot = -math.pi / 2 + math.pi / 12
+    rosette = polygon_sdf(x, y, regular_star(61, 60, 58, 47, rays=12, rot=rot))
+    drop = polygon_sdf(x, y, regular_star(66, 66, 58, 47, rays=12, rot=rot))
+    circle = np.hypot(x - 61, y - 60) - 38
+    tick = np.minimum(capsule(x, y, 42, 61, 56, 75, 8), capsule(x, y, 56, 75, 82, 45, 8))
+    a = np.arctan2(y - 60, x - 61)
+    shine = np.where((a > -2.7) & (a < -1.9), np.abs(np.hypot(x - 61, y - 60) - 29) - 3, 1e3)
+    gold = np.where((((x - 61) + (y - 60)) > 26)[..., None] & (dots(x, y, 7, 1.9) > 0.5)[..., None], GOLD * 0.7, GOLD)
+    green = np.where((((x - 61) + (y - 60)) > 22)[..., None] & (dots(x, y, 6, 1.6) > 0.5)[..., None],
+                     np.array([0.12, 0.45, 0.2]), np.array([0.25, 0.72, 0.3]))
+    return compose((INK, smooth(0, drop)), (INK, smooth(0, rosette)), (gold, smooth(-5, rosette)),
+                   (INK, smooth(0, circle)), (green, smooth(-5, circle)),
+                   (np.array([0.75, 1.0, 0.75]), smooth(0, shine)),
+                   (INK, smooth(0, tick - 5)), (np.array([1.0, 1.0, 1.0]), smooth(0, tick)))
+
+
+def selected_frame():
+    """Обод надетого 128×128, граница 9-slice 44, середина пустая: толстое кольцо с контуром с обеих сторон,
+    жёсткая тень, растр в нижне-правой части. Белое — цвет (золото) задаёт Image.color."""
+    size, radius, width = 128, 14.0, 15.0
+    x, y = grid(size, size)
+    inner = rounded_box(x, y, 3 + width, 3 + width, size - 9 - width, size - 9 - width, max(radius - width, 4.0))
+    ring = np.maximum(rounded_box(x, y, 3, 3, size - 9, size - 9, radius), -inner)
+    drop = np.maximum(rounded_box(x, y, 9, 9, size - 3, size - 3, radius), -inner)
+    shade = ((x + y) > size * 1.05) & (dots(x, y, 6, 1.7) > 0.5)
+    grey = np.where(shade, 0.72, 1.0)
+    return compose((INK, np.maximum(smooth(0, drop), smooth(0, ring))), (np.dstack([grey, grey, grey]), smooth(-4.5, ring)))
+
+
 def main():
     comic = os.path.join(SPRITES, "Comic")
     os.makedirs(comic, exist_ok=True)
@@ -439,12 +472,15 @@ def main():
     save("Trophy", trophy_icon())                # белый: цвет редкости задаёт Image.color
     save("Chest", chest_icon())
     save("UI_Badge_Level", level_badge())       # подложка номера уровня (Parts/PlayerLevel)
+    save("UI_Icon_Check", check_badge())         # отметка надетого (Parts/AppearanceCell, Parts/ShopCard)
+    save("UI_Frame_Selected", selected_frame())  # обод надетого, 9-slice 44
 
 
 if __name__ == "__main__" and "--only" in sys.argv:
     # Только названные спрайты (через запятую): остальные не перерисовываются.
     _map = {"Icon_RulesBook": rules_book, "UI_Icon_Close": close_icon, "UI_Icon_Plus": plus_icon, "Star_Gold": gold_star,
-            "Star_Gray": gray_star, "Coin": coin_icon, "Trophy": trophy_icon, "Chest": chest_icon, "UI_Badge_Level": level_badge}
+            "Star_Gray": gray_star, "Coin": coin_icon, "Trophy": trophy_icon, "Chest": chest_icon, "UI_Badge_Level": level_badge,
+            "UI_Icon_Check": check_badge, "UI_Frame_Selected": selected_frame}
     for _name in sys.argv[sys.argv.index("--only") + 1].split(","):
         save(_name, _map[_name]())
 elif __name__ == "__main__":

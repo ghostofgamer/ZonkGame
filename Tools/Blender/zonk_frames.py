@@ -12,7 +12,8 @@
 
 Запуск (фоном):
     blender --background --factory-startup --python Tools/Blender/zonk_frames.py [-- --only frame_horns,frame_web]
-Результат: Assets/ZonkContent/Art/Sprites/Frames/<id>.png, 256×256.
+Результат: Assets/ZonkContent/Art/Sprites/Frames/<id>.png, 320×320 (рисунок 256 и запас 32 по краям).
+Проверка: ни одна рамка не касается края картинки (check_edges, печатает EDGE).
 """
 
 import math
@@ -26,7 +27,16 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import zonk_ui as ui  # noqa: E402
 import zonk_avatars as av  # noqa: E402
 from zonk_ui import INK, smooth, compose, dots  # noqa: E402
-from zonk_avatars import X, Y, C0, rgb, ell, poly, line, arc, union, WHITE, BLACK  # noqa: E402
+from zonk_avatars import C0, rgb, ell, poly, line, arc, union, WHITE, BLACK  # noqa: E402
+
+# Холст 320 с запасом 32 по краям, рисунок — в прежних координатах 0…256 (кольцо на краю аватарки, r 102…124):
+# украшения (огонь, лёд, капли, рога, ушки) не обрезаются краем картинки. В интерфейсе рамка на 25% больше аватарки
+# (Parts/PlayerAvatar, Frame: якоря -0.125…1.125), поэтому кольцо ложится на край аватарки как раньше.
+PAD = 32
+CANVAS = av.SIZE + 2 * PAD
+X, Y = ui.grid(CANVAS, CANVAS)
+X, Y = X - PAD, Y - PAD
+av.X, av.Y = X, Y  # ell, poly, line, arc из zonk_avatars считают по этой же сетке
 
 OUT = os.path.join(ui.SPRITES, "Frames")
 R = np.hypot(X - C0, Y - C0)
@@ -164,10 +174,11 @@ def frame_web():
     web_ink = rgb(0.92, 0.92, 0.96)
     for k in range(6):
         a = math.radians(180 + k * 18)
-        f.flat(np.maximum(line(8, 8, 8 + math.cos(a + math.pi) * 120, 8 + math.sin(a + math.pi) * 120, 1.4), 106 - R), web_ink)
-    for rr in (30, 55, 80, 105):
-        f.flat(np.maximum(np.maximum(np.abs(np.hypot(X - 8, Y - 8) - rr) - 1.2, -np.minimum(X, Y)), 106 - R), web_ink)  # только снаружи кольца
-    f.flat(line(218, 0, 218, 52, 1.2), web_ink)
+        f.flat(np.maximum(line(-22, -22, -22 + math.cos(a + math.pi) * 156, -22 + math.sin(a + math.pi) * 156, 1.4), 106 - R), web_ink)
+    # Угол паутины — в углу холста с запасом (PAD), а не на краю аватарки: иначе нити обрываются ровной линией.
+    for rr in (40, 68, 96, 124, 140):
+        f.flat(np.maximum(np.maximum(np.abs(np.hypot(X + 22, Y + 22) - rr) - 1.2, -np.minimum(X + 22, Y + 22)), 106 - R), web_ink)  # только снаружи кольца
+    f.flat(line(218, -28, 218, 52, 1.2), web_ink)
     f.shape(ell(218, 62, 11, 13), BLACK, ink=2)
     for s in (-1, 1):
         for k in range(4):
@@ -227,7 +238,7 @@ def frame_slime():
     shape = band(104, 120)
     for q, ang in enumerate((20, 50, 75, 105, 130, 160)):
         x0, y0 = at(ang, 116)
-        length = [24, 36, 18, 40, 28, 22][q]
+        length = [24, 32, 18, 30, 28, 22][q]
         shape = union(shape, np.maximum(np.abs(X - x0) - 6, np.maximum(y0 - Y, Y - (y0 + length))), ell(x0, y0 + length, 8, 9))
     f.shape(shape, green, dark=rgb(0.25, 0.6, 0.12))
     for q in range(8):
@@ -496,12 +507,22 @@ FRAMES = {
 }
 
 
+def check_edges(name, image, margin=2):
+    """Рамка не должна касаться края картинки: иначе украшение срезано ровной линией."""
+    alpha = image[..., 3]
+    edge = max(alpha[:margin].max(), alpha[-margin:].max(), alpha[:, :margin].max(), alpha[:, -margin:].max())
+    if edge > 0.05:
+        print("[zonk_frames] EDGE", name, "— украшение у края картинки, ужать")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else list(FRAMES)
     for name in only:
-        ui.save(name, FRAMES[name](), OUT)
+        image = FRAMES[name]()
+        check_edges(name, image)
+        ui.save(name, image, OUT)
 
 
 if __name__ == "__main__":

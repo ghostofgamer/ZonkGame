@@ -1,13 +1,16 @@
+using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
+using Zonk.Utils;
 
 namespace Zonk.UI.Views
 {
     /// <summary>
     /// Карточка товара в магазине (префаб Prefabs/UI/Parts/ShopCard): иконка из конфига предмета, название, цена
-    /// (монеты / реклама / покупка) и состояние («надето», «есть»). Всё, что видно, настраивается в префабе, данные —
+    /// (монеты / реклама / покупка), состояние («надето», «есть») и значок-галочка у надетого. Всё, что видно,
+    /// настраивается в префабе, данные —
     /// в конфиге предмета (Icon, Price). Любое поле, кроме кнопки, можно убрать из префаба.
     /// </summary>
     public sealed class ShopCardView : MonoBehaviour
@@ -22,6 +25,14 @@ namespace Zonk.UI.Views
         [Tooltip("Рамка выбранной карточки")]
         [SerializeField] private GameObject _selection;
 
+        [Tooltip("Отметка надетого: значок-галочка и искра (движение — UiSway в префабе)")]
+        [SerializeField] private GameObject _equipped;
+
+        [Tooltip("Только что надетый: отметка появляется из такого масштаба")]
+        [SerializeField] private float _popScale = 1.5f;
+
+        [SerializeField] private float _popDuration = 0.35f;
+
 #if UNITY_EDITOR
         public void EditorSetup(Button button, Image background, Image icon, TMP_Text name, TMP_Text price, TMP_Text state,
             GameObject selection)
@@ -34,9 +45,14 @@ namespace Zonk.UI.Views
             _state = state;
             _selection = selection;
         }
+
+        public void EditorSetupEquipped(GameObject equipped)
+        {
+            _equipped = equipped;
+        }
 #endif
 
-        public void Setup(string name, Sprite icon, string price, string state, Color color, UnityAction onClick)
+        public void Setup(string name, Sprite icon, string price, string state, Color color, UnityAction onClick, bool equipped = false)
         {
             if (_name != null)
                 _name.text = name;
@@ -56,7 +72,21 @@ namespace Zonk.UI.Views
             _button.onClick.RemoveAllListeners();
             if (onClick != null)
                 _button.onClick.AddListener(onClick);
+            if (_equipped != null)
+                _equipped.SetActive(equipped);
             SetSelected(false);
+        }
+
+        /// <summary>Только что надето: отметка «влетает» с отскоком.</summary>
+        public void Celebrate()
+        {
+            if (_equipped == null || !_equipped.activeInHierarchy)
+                return;
+
+            var target = _equipped.transform;
+            target.localScale = Vector3.one * _popScale;
+            Animate.ScaleAsync(target, Vector3.one, _popDuration, this.GetCancellationTokenOnDestroy(), AnimateEase.OutBack)
+                .SuppressCancellationThrow().Forget();
         }
 
         public void SetSelected(bool selected)

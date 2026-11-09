@@ -78,6 +78,9 @@ namespace Zonk.UI.Windows
         private UiPalette _palette;
         private readonly List<StatRowView> _rows = new List<StatRowView>();
         private readonly List<AppearanceCellView> _cells = new List<AppearanceCellView>();
+
+        // Только что надетый предмет: его ячейка показывает отметку с отскоком.
+        private CosmeticItemConfig _justEquipped;
         private Page _page;
 
 #if UNITY_EDITOR
@@ -313,6 +316,8 @@ namespace Zonk.UI.Windows
             var picture = PlayerAvatarView.SpriteOf(item);
             cell.Show(picture != null ? picture : item.Icon, _palette.RarityColor(item.Rarity), _inventory.IsOwned(item),
                 _loadout.IsEquipped(item), _palette.Locked);
+            if (item == _justEquipped)
+                cell.Celebrate();
         }
 
         private void OnCellClicked(CosmeticItemConfig item)
@@ -321,7 +326,9 @@ namespace Zonk.UI.Windows
             if (owned)
             {
                 _loadout.Equip(item);
+                _justEquipped = item;
                 BuildLook();
+                _justEquipped = null;
                 if (_lookInfo != null)
                     _lookInfo.text = T("profile.equipped", Describe(item));
                 return;

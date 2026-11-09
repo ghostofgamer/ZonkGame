@@ -210,6 +210,7 @@ namespace Zonk.Editor.Setup
 
                 var view = root.gameObject.AddComponent<ShopCardView>();
                 view.EditorSetup(button, background, icon, name, price, state, selection.gameObject);
+                view.EditorSetupEquipped(CardEquippedMark(root));
                 return root.gameObject;
             }).GetComponent<ShopCardView>();
         }

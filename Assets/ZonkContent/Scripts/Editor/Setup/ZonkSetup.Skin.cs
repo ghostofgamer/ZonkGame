@@ -62,6 +62,8 @@ namespace Zonk.Editor.Setup
             ComicSprite("UI_Plate", 32, 150f, 96);
             ComicSprite("UI_Ribbon", new Vector4(72, 0, 72, 0), 100f, 256);
             ComicSprite("UI_Spark", 0, 100f, 32);
+            ComicSprite("UI_Icon_Check", 0, 100f, 128);
+            ComicSprite("UI_Frame_Selected", 44, 100f, 128);
             ComicSprite("Comic/UI_Burst_A", 0, 100f, 1024);
             ComicSprite("Comic/UI_Burst_B", 0, 100f, 1024);
             for (var i = 0; i < FlameFrames; i++)
@@ -418,6 +420,8 @@ namespace Zonk.Editor.Setup
             UpgradeOpponentRowPart();
             UpgradeHudPanelPart();
             UpgradeShopCardPart();
+            UpgradeEquippedMarks();
+            UpgradeAvatarFrameRect();
             UpgradeHudLayout();
             UpgradeMainMenu();
         }

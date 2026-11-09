@@ -1,12 +1,15 @@
 using System;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
+using Zonk.Utils;
 
 namespace Zonk.UI.Views
 {
     /// <summary>
     /// Ячейка «Облика» в профиле (деталь Parts/AppearanceCell): аватар или рамка, подложка цветом редкости.
-    /// Не открытый предмет — серый с замком, надетый — с отметкой. Нажатие — Clicked (надеть или подсказка, где взять).
+    /// Не открытый предмет — серый с замком, надетый — золотой обод, значок-галочка и искра (всё внутри объекта
+    /// Equipped, движение — UiSway в префабе). Нажатие — Clicked (надеть или подсказка, где взять).
     /// </summary>
     public sealed class AppearanceCellView : MonoBehaviour
     {
@@ -16,10 +19,15 @@ namespace Zonk.UI.Views
         [Tooltip("Затемнение и замок поверх не открытого предмета")]
         [SerializeField] private GameObject _locked;
 
-        [Tooltip("Отметка надетого предмета")]
+        [Tooltip("Отметка надетого предмета: обод, галочка, искра")]
         [SerializeField] private GameObject _equipped;
 
         [SerializeField] private Button _button;
+
+        [Tooltip("Только что надетый: отметка появляется из такого масштаба")]
+        [SerializeField] private float _popScale = 1.35f;
+
+        [SerializeField] private float _popDuration = 0.35f;
 
         public event Action Clicked;
 
@@ -55,6 +63,18 @@ namespace Zonk.UI.Views
                 _locked.SetActive(!owned);
             if (_equipped != null)
                 _equipped.SetActive(owned && equipped);
+        }
+
+        /// <summary>Только что надето: отметка «влетает» с отскоком.</summary>
+        public void Celebrate()
+        {
+            if (_equipped == null || !_equipped.activeInHierarchy)
+                return;
+
+            var target = _equipped.transform;
+            target.localScale = Vector3.one * _popScale;
+            Animate.ScaleAsync(target, Vector3.one, _popDuration, this.GetCancellationTokenOnDestroy(), AnimateEase.OutBack)
+                .SuppressCancellationThrow().Forget();
         }
     }
 }

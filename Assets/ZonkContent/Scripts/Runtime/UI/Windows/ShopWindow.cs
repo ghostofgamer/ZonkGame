@@ -58,6 +58,9 @@ namespace Zonk.UI.Windows
         private bool _coinsTab;
         private ContentConfig _current;
         private readonly Dictionary<ContentConfig, ShopCardView> _cards = new Dictionary<ContentConfig, ShopCardView>();
+
+        // Только что надетая вещь: её карточка показывает отметку с отскоком (один раз, при следующей сборке карточек).
+        private ContentConfig _justEquipped;
         private bool _diceTab;
         private CosmeticSlotConfig _slot;
         private int _spot;
@@ -292,8 +295,10 @@ namespace Zonk.UI.Windows
                 var state = spots && equipped ? T("shop.onSpot", placedAt + 1)
                     : T(equipped ? equippedKey : owned ? "shop.owned" : "shop.forSale");
                 AddCard(entry, T(entry.NameKey), IconOf(entry), owned ? null : PriceSummary(entry), state,
-                    equipped ? UiColors.ButtonAccent : owned ? UiColors.PanelLight : UiColors.ButtonMuted, () => SelectItem(captured));
+                    equipped ? UiColors.ButtonAccent : owned ? UiColors.PanelLight : UiColors.ButtonMuted, () => SelectItem(captured), equipped);
             }
+
+            _justEquipped = null;
 
             var onSpot = slot != null ? (ContentConfig)_loadout.GetEquippedAt(slot, _spot) : null;
             SelectItem(onSpot != null ? onSpot : entries.Count > 0 ? entries[0] : null);
@@ -355,13 +360,15 @@ namespace Zonk.UI.Windows
 
         /// <summary>Карточка товара: из префаба Parts/ShopCard, в старом префабе окна — кнопка-шаблон с текстом.</summary>
         private void AddCard(ContentConfig item, string name, Sprite icon, string price, string state, Color color,
-            UnityEngine.Events.UnityAction onClick)
+            UnityEngine.Events.UnityAction onClick, bool equipped = false)
         {
             if (_cardPrefab != null)
             {
                 var card = Instantiate(_cardPrefab, _items);
                 card.gameObject.SetActive(true);
-                card.Setup(name, icon, price, state, color, onClick);
+                card.Setup(name, icon, price, state, color, onClick, equipped);
+                if (equipped && item == _justEquipped)
+                    card.Celebrate();
                 _cards[item] = card;
                 return;
             }
@@ -521,6 +528,7 @@ namespace Zonk.UI.Windows
                         DetailButton(T("shop.putOnSpot", _spot + 1), UiColors.ButtonAccent, () =>
                         {
                             _loadout.EquipAt(onSpots, _spot);
+                            _justEquipped = onSpots;
                             _table.Sound.Play(Sfx.Click);
                             SelectSlot(_slot);
                         });
@@ -534,6 +542,7 @@ namespace Zonk.UI.Windows
                     var button = DetailButton(T(equipped ? "shop.equipped" : "shop.equip"), UiColors.ButtonAccent, () =>
                     {
                         _loadout.Equip(cosmetic);
+                        _justEquipped = cosmetic;
                         _table.Sound.Play(Sfx.Click);
                         SelectSlot(_slot);
                     });

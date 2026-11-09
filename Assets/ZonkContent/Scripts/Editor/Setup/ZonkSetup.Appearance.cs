@@ -24,6 +24,15 @@ namespace Zonk.Editor.Setup
         private const string FramesFolder = Root + "/Art/Sprites/Frames";
         private const int LookSize = 256;
 
+        // Рамки из zonk_frames.py — 320×320 (рисунок 256 и запас под украшения): без ужатия до 256.
+        private const int FrameLookSize = 512;
+
+        // Рамка в интерфейсе больше аватарки на запас картинки: 32 из 256 с каждой стороны.
+        private const float FrameOverhang = 0.125f;
+
+        // Аватарка в меню ниже верхнего края на выступ рамки (84 × 0.125 ≈ 11) и ещё немного: огонь и корона не за экраном.
+        private const float MenuAvatarTop = -18f;
+
         private enum Glyph
         {
             Die,
@@ -175,7 +184,7 @@ namespace Zonk.Editor.Setup
                 var path = FramesFolder + "/" + def.Id + ".png";
                 if (!File.Exists(path))
                     SavePng(path, PaintFrame(def));
-                var item = LookItem(def.Id, frameSlot, i, def.Rarity, LookSprite(path), def.Source);
+                var item = LookItem(def.Id, frameSlot, i, def.Rarity, LookSprite(path, FrameLookSize), def.Source);
                 if (def.Source == 0)
                     SetDefault(frameSlot, item);
                 GiveAtLevel(config, def.Source, item);
@@ -249,15 +258,15 @@ namespace Zonk.Editor.Setup
             EditorUtility.SetDirty(levels);
         }
 
-        private static Sprite LookSprite(string path)
+        private static Sprite LookSprite(string path, int maxSize = LookSize)
         {
-            if (AssetImporter.GetAtPath(path) is TextureImporter importer && importer.maxTextureSize != LookSize)
+            if (AssetImporter.GetAtPath(path) is TextureImporter importer && importer.maxTextureSize != maxSize)
             {
                 importer.textureType = TextureImporterType.Sprite;
                 importer.spriteImportMode = SpriteImportMode.Single;
                 importer.mipmapEnabled = false;
                 importer.alphaIsTransparency = true;
-                importer.maxTextureSize = LookSize;
+                importer.maxTextureSize = maxSize;
                 importer.SaveAndReimport();
             }
 
@@ -411,6 +420,7 @@ namespace Zonk.Editor.Setup
             }
         }
 
+        // Запасной рисунок, если файла рамки нет: 256 без запаса, в интерфейсе выйдет чуть меньше рисунков zonk_frames.py.
         private static Texture2D PaintFrame(FrameDef def)
         {
             var size = LookSize;
@@ -604,13 +614,68 @@ namespace Zonk.Editor.Setup
                 avatar.preserveAspect = true;
                 avatar.raycastTarget = false;
                 var frame = UiRect("Frame", root).gameObject.AddComponent<Image>();
-                Stretch(frame.rectTransform);
+                FrameRect(frame.rectTransform);
                 frame.preserveAspect = true;
                 frame.raycastTarget = false;
 
                 root.gameObject.AddComponent<PlayerAvatarView>().EditorSetup(avatar, frame);
                 return root.gameObject;
             });
+        }
+
+        /// <summary>Рамка шире аватарки на запас картинки (FrameOverhang): кольцо ложится на край аватарки, украшения выходят наружу.</summary>
+        private static void FrameRect(RectTransform rect)
+        {
+            rect.anchorMin = new Vector2(-FrameOverhang, -FrameOverhang);
+            rect.anchorMax = new Vector2(1f + FrameOverhang, 1f + FrameOverhang);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        /// <summary>
+        /// Деталь Parts/PlayerAvatar создана, когда рамки были 256 без запаса: растянуть рамку под картинки 320
+        /// (zonk_frames.py). Вызывается из Zonk/Setup/Apply Comic UI, повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeAvatarFrameRect()
+        {
+            var path = PartsFolder + "/PlayerAvatar.prefab";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null && !SkipIfLocked(path))
+            {
+                var root = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    var frame = root.transform.Find("Frame") as RectTransform;
+                    if (frame != null && !Mathf.Approximately(frame.anchorMin.x, -FrameOverhang))
+                    {
+                        FrameRect(frame);
+                        PrefabUtility.SaveAsPrefabAsset(root, path);
+                        Debug.Log("[Zonk] PlayerAvatar: frame rect +" + FrameOverhang);
+                    }
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+            }
+
+            // Аватарка в меню ниже: выступ рамки не уходит за верхний край экрана.
+            var menuPath = Prefabs + "/UI/MainMenuWindow.prefab";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(menuPath) == null || SkipIfLocked(menuPath))
+                return;
+
+            var menu = PrefabUtility.LoadPrefabContents(menuPath);
+            try
+            {
+                var avatar = menu.transform.Find("Avatar") as RectTransform;
+                if (avatar == null || avatar.anchoredPosition.y <= MenuAvatarTop)
+                    return;
+
+                avatar.anchoredPosition = new Vector2(avatar.anchoredPosition.x, MenuAvatarTop);
+                PrefabUtility.SaveAsPrefabAsset(menu, menuPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(menu);
+            }
         }
 
         /// <summary>Ячейка облика: подложка цветом редкости, картинка, замок у закрытого, отметка у надетого.</summary>
@@ -638,13 +703,11 @@ namespace Zonk.Editor.Setup
                 mark.text = "?";
                 Stretch(mark.rectTransform);
 
-                var equipped = Box("Equipped", root, _ui.Palette.Good);
-                Corner(equipped, new Vector2(1f, 0f), new Vector2(34f, 34f), new Vector2(-6f, 6f));
-                equipped.GetComponent<Image>().raycastTarget = false;
-                equipped.gameObject.SetActive(false);
+                // Золотой обод, галочка и искра (ZonkSetup.EquippedMark), а не голый зелёный квадрат.
+                var equipped = CellEquippedMark(root);
 
                 var view = root.gameObject.AddComponent<AppearanceCellView>();
-                view.EditorSetup(background, picture, locked.gameObject, equipped.gameObject, button);
+                view.EditorSetup(background, picture, locked.gameObject, equipped, button);
                 return root.gameObject;
             }).GetComponent<AppearanceCellView>();
         }
@@ -710,7 +773,7 @@ namespace Zonk.Editor.Setup
             EditWindowPrefab<MainMenuWindow>("MainMenuWindow", "_avatar", (root, window) =>
             {
                 var avatar = (RectTransform)Nest(part, root, "Avatar").transform;
-                Corner(avatar, new Vector2(0f, 1f), new Vector2(84f, 84f), new Vector2(44f, -8f));
+                Corner(avatar, new Vector2(0f, 1f), new Vector2(84f, 84f), new Vector2(44f, MenuAvatarTop));
                 var level = root.Find("PlayerLevel") as RectTransform;
                 if (level != null)
                     Corner(level, new Vector2(0f, 1f), new Vector2(448f, 64f), new Vector2(140f, -18f));
