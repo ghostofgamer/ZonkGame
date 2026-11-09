@@ -12,6 +12,7 @@ using Zonk.MatchFlow;
 using Zonk.Presentation;
 using Zonk.Progress;
 using Zonk.UI;
+using Zonk.UI.Views;
 using Zonk.UI.Windows;
 
 namespace Zonk.Table
@@ -243,45 +244,78 @@ namespace Zonk.Table
             }
         }
 
-        /// <summary>Заработанное за партию — строками в итогах, а не надписями по очереди на пустом столе.</summary>
+        /// <summary>Заработанное за партию: строка итогов (старый префаб) и то же значком — вид, название, награда.</summary>
+        private readonly struct Earned
+        {
+            public readonly ResultBadgeKind Kind;
+            public readonly string Line;
+            public readonly string Title;
+            public readonly string Detail;
+
+            public Earned(ResultBadgeKind kind, string line, string title, string detail)
+            {
+                Kind = kind;
+                Line = line;
+                Title = title;
+                Detail = detail;
+            }
+        }
+
+        /// <summary>
+        /// Заработанное за партию — значками в итогах (сетка 2×2), а не надписями по очереди на пустом столе.
+        /// В старом префабе без сетки — строками.
+        /// </summary>
         private void ShowProgressLines(ResultsWindow screen)
         {
-            var lines = new List<string>();
+            var earned = new List<Earned>();
             if (_achievements != null)
             {
                 _achievements.Check();
                 foreach (var unlock in _achievements.TakeUnlocked())
                 {
-                    var text = _kit.T("achievement.unlocked", RewardNames.AchievementTitle(unlock.Achievement, _kit.T));
+                    var name = RewardNames.AchievementTitle(unlock.Achievement, _kit.T);
+                    var text = _kit.T("achievement.unlocked", name);
                     var rewards = RewardNames.Granted(unlock.Rewards, _kit.T);
-                    lines.Add(string.IsNullOrEmpty(rewards) ? text : text + " " + rewards);
+                    earned.Add(new Earned(ResultBadgeKind.Achievement, string.IsNullOrEmpty(rewards) ? text : text + " " + rewards, name, rewards));
                 }
             }
 
             if (_chestEarned)
             {
                 _chestEarned = false;
-                lines.Add(_kit.T("chest.earned"));
+                var chest = _kit.T("chest.earned");
+                earned.Add(new Earned(ResultBadgeKind.Chest, chest, chest, null));
             }
 
             foreach (var quest in _quests.TakeCompleted())
-                lines.Add(_kit.T("quests.completed", quest.Describe(_kit.T)));
+            {
+                var line = _kit.T("quests.completed", quest.Describe(_kit.T));
+                earned.Add(new Earned(ResultBadgeKind.Quest, line, line, null));
+            }
 
             foreach (var levelUp in _mastery.TakeLevelUps())
             {
                 var info = _mastery.GetLevelInfo(levelUp.Level);
-                lines.Add(_kit.T("mastery.levelUp", _kit.T(levelUp.Die.NameKey), info != null ? _kit.T(info.NameKey) : levelUp.Level.ToString()));
+                var line = _kit.T("mastery.levelUp", _kit.T(levelUp.Die.NameKey), info != null ? _kit.T(info.NameKey) : levelUp.Level.ToString());
+                earned.Add(new Earned(ResultBadgeKind.Mastery, line, line, null));
             }
 
-            if (lines.Count > 0)
+            if (earned.Count > 0)
                 _table.Sound.Play(Sfx.Coin);
 
             // Окно не резиновое: показываем первые, про остальные говорим числом. Всё уже выдано.
-            const int visible = 3;
-            for (var i = 0; i < lines.Count && i < visible; i++)
-                screen.AddLine(lines[i], UiColors.Gold);
-            if (lines.Count > visible)
-                screen.AddLine(_kit.T("results.more", lines.Count - visible), UiColors.TextMuted);
+            var badges = screen.HasBadges;
+            var visible = badges ? 4 : 3;
+            for (var i = 0; i < earned.Count && i < visible; i++)
+            {
+                if (badges)
+                    screen.AddBadge(earned[i].Kind, earned[i].Title, earned[i].Detail);
+                else
+                    screen.AddLine(earned[i].Line, UiColors.Gold);
+            }
+
+            if (earned.Count > visible)
+                screen.AddLine(_kit.T("results.more", earned.Count - visible), UiColors.TextMuted);
         }
 
         /// <summary>Блок «Дальше»: следующий соперник (режим передаёт сам) и ближайшая цель по уровню.</summary>

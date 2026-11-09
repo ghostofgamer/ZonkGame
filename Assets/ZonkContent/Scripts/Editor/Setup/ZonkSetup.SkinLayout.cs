@@ -308,6 +308,45 @@ namespace Zonk.Editor.Setup
             }
         }
 
+        /// <summary>Портрет соперника в партии — в рамке комикса (у босса золотой, цвета в детали). Повторный запуск ничего не меняет.</summary>
+        private static void UpgradeHudPortraitFrame()
+        {
+            var path = PartsFolder + "/HudPlayerPanel.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var panel = root.GetComponent<HudPlayerPanel>();
+                var portrait = root.transform.Find("Portrait") as RectTransform;
+                if (panel == null || portrait == null || root.transform.Find("PortraitFrame") != null)
+                    return;
+
+                var frameRect = UiRect("PortraitFrame", root.transform);
+                frameRect.anchorMin = portrait.anchorMin;
+                frameRect.anchorMax = portrait.anchorMax;
+                frameRect.pivot = portrait.pivot;
+                frameRect.anchoredPosition = portrait.anchoredPosition - new Vector2(4f, 0f);
+                frameRect.sizeDelta = portrait.sizeDelta + new Vector2(8f, 8f);
+                frameRect.SetSiblingIndex(portrait.GetSiblingIndex() + 1);
+                var frame = frameRect.gameObject.AddComponent<Image>();
+                frame.sprite = ComicSpriteAsset("UI_Plate");
+                frame.type = Image.Type.Sliced;
+                frame.fillCenter = false;
+                frame.pixelsPerUnitMultiplier = 2.2f;
+                frame.raycastTarget = false;
+                frameRect.gameObject.SetActive(false);
+
+                panel.EditorSetupPortraitFrame(frame);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         /// <summary>
         /// Итоги: список строк (счёт, звёзды, достижения) сжимается и обрезается, если не влезает, — кнопки всегда
         /// остаются в окне. Повторный запуск ничего не меняет.
@@ -337,13 +376,335 @@ namespace Zonk.Editor.Setup
             }
         }
 
-        /// <summary>Только эти два шага, без полного Apply Comic UI (из консоли или меню).</summary>
+        /// <summary>
+        /// Кошелёк значками: монета и молния перед числами вместо слов «Монеты:», «Энергия:» (Parts/Wallet, рисунки —
+        /// Coin и Energy из zonk_ui.py). Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeWalletIcons()
+        {
+            var path = PartsFolder + "/Wallet.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var coinSprite = SpriteAt(Root + "/Art/Sprites/Coin.png");
+            var energySprite = SpriteAt(Root + "/Art/Sprites/Energy.png");
+            if (coinSprite == null || energySprite == null)
+            {
+                Debug.LogWarning("[Zonk] Wallet icons: нет Coin.png или Energy.png (Tools/Blender/zonk_ui.py)");
+                return;
+            }
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var view = root.GetComponent<WalletView>();
+                var coins = FindDeep(root.transform, "Coins");
+                var energy = FindDeep(root.transform, "Energy");
+                if (view == null || coins == null || energy == null || view.HasIcons)
+                    return;
+
+                var row = coins.parent.GetComponent<HorizontalLayoutGroup>();
+                if (row != null)
+                {
+                    row.childForceExpandWidth = false;
+                    row.spacing = 10f;
+                    row.padding = new RectOffset(16, 18, 8, 8);
+                }
+
+                var coinIcon = WalletIcon("CoinIcon", coins, coinSprite);
+                var energyIcon = WalletIcon("EnergyIcon", energy, energySprite);
+                foreach (var label in new[] { coins, energy })
+                {
+                    var text = label.GetComponent<TMP_Text>();
+                    text.alignment = TextAlignmentOptions.Left;
+                    text.enableAutoSizing = true;
+                    text.fontSizeMin = 18f;
+                    text.fontSizeMax = 34f;
+                    var element = label.GetComponent<LayoutElement>() ?? label.gameObject.AddComponent<LayoutElement>();
+                    element.flexibleWidth = 1f;
+                }
+
+                // Число энергии чуть уже числа монет: «10/5» короче «15577».
+                coins.GetComponent<LayoutElement>().flexibleWidth = 1.3f;
+                view.EditorSetupIcons(coinIcon, energyIcon);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static Image WalletIcon(string name, Transform before, Sprite sprite)
+        {
+            var icon = UiRect(name, before.parent).gameObject.AddComponent<Image>();
+            icon.sprite = sprite;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            icon.transform.SetSiblingIndex(before.GetSiblingIndex());
+            var element = icon.gameObject.AddComponent<LayoutElement>();
+            element.minWidth = element.preferredWidth = 46f;
+            element.flexibleWidth = 0f;
+            return icon;
+        }
+
+        /// <summary>
+        /// Нажатие кнопки — вдавливание с пружиной (UiPress): на детали Parts/Button (все копии получают сами) и на кнопках
+        /// окон, собранных не из детали. Заблокированные префабы не трогаются. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeButtonPress()
+        {
+            var partPath = PartsFolder + "/Button.prefab";
+            AddPressTo(partPath, null);
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { Prefabs + "/UI" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path != partPath)
+                    AddPressTo(path, partPath);
+            }
+        }
+
+        private static void AddPressTo(string path, string partPath)
+        {
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var changed = false;
+                foreach (var view in root.GetComponentsInChildren<UiButtonView>(true))
+                {
+                    if (view.GetComponent<UiPress>() != null)
+                        continue;
+
+                    // Копия детали Parts/Button получит компонент из самой детали.
+                    if (partPath != null && PrefabUtility.IsPartOfPrefabInstance(view))
+                    {
+                        var source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(view.gameObject);
+                        if (source != null && AssetDatabase.GetAssetPath(source) == partPath)
+                            continue;
+                    }
+
+                    view.gameObject.AddComponent<UiPress>();
+                    changed = true;
+                }
+
+                if (changed)
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>Кнопки меню со значками (Art/Sprites/Menu/Icon_&lt;кнопка&gt;.png из zonk_ui.py): значок слева, подпись правее.</summary>
+        private static readonly string[] MenuIconButtons = { "EndlessRun", "Tower", "Shop", "Dice", "Quests", "HotSeat", "Leaderboards", "Settings" };
+
+        /// <summary>Значки на кнопках меню. Повторный запуск ничего не меняет; кнопка без рисунка остаётся как была.</summary>
+        private static void UpgradeMainMenuIcons()
+        {
+            var path = Prefabs + "/UI/MainMenuWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var changed = false;
+                foreach (var name in MenuIconButtons)
+                {
+                    var button = FindDeep(root.transform, name);
+                    var sprite = SpriteAt(Root + "/Art/Sprites/Menu/Icon_" + name + ".png");
+                    if (button == null || sprite == null || button.Find("Icon") != null)
+                        continue;
+
+                    var icon = UiRect("Icon", button).gameObject.AddComponent<Image>();
+                    icon.sprite = sprite;
+                    icon.preserveAspect = true;
+                    icon.raycastTarget = false;
+                    var rect = icon.rectTransform;
+                    rect.anchorMin = new Vector2(0f, 0.5f);
+                    rect.anchorMax = new Vector2(0f, 0.5f);
+                    rect.pivot = new Vector2(0f, 0.5f);
+                    rect.sizeDelta = new Vector2(62f, 62f);
+                    rect.anchoredPosition = new Vector2(16f, 2f);
+
+                    var view = button.GetComponent<UiButtonView>();
+                    if (view != null && view.Label != null)
+                        view.Label.margin = new Vector4(70f, view.Label.margin.y, 6f, view.Label.margin.w);
+                    changed = true;
+                }
+
+                if (changed)
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>Меню: панель по высоте кнопок, 800 (было 860 и пустая полоса внизу). Повторный запуск ничего не меняет.</summary>
+        private static void UpgradeMainMenuFit()
+        {
+            var path = Prefabs + "/UI/MainMenuWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var campaign = FindDeep(root.transform, "Campaign");
+                if (campaign == null || FindDeep(root.transform, "MenuRow1") == null)
+                    return;
+
+                var panel = (RectTransform)campaign.parent.parent;
+                // 860 — исходная (пустая полоса), 752 — первая подгонка (нижний ряд впритык к краю).
+                if (!Mathf.Approximately(panel.sizeDelta.y, 860f) && !Mathf.Approximately(panel.sizeDelta.y, 752f))
+                    return;
+
+                panel.sizeDelta = new Vector2(panel.sizeDelta.x, 800f);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
+        /// Кампания: панель 960 в высоту, сверху кошелёк (до 88 от края) налезал на кнопку следующей главы. Панель ниже
+        /// на 36: сверху 96, снизу 24. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeCampaignBelowWallet()
+        {
+            var path = Prefabs + "/UI/CampaignWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var panel = root.transform.Find("Panel") as RectTransform;
+                if (panel == null || root.transform.Find("Wallet") == null || !Mathf.Approximately(panel.anchoredPosition.y, 0f))
+                    return;
+
+                panel.anchoredPosition = new Vector2(panel.anchoredPosition.x, -36f);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>Значок заработанного в итогах: светлая табличка, картинка слева, название и награда. Переиспользуемая деталь.</summary>
+        private static ResultBadgeView ResultBadgePart()
+        {
+            return Part("ResultBadge", () =>
+            {
+                var root = UiRect("ResultBadge", null);
+                root.sizeDelta = new Vector2(430f, 84f);
+                var image = root.gameObject.AddComponent<Image>();
+                image.sprite = ComicSpriteAsset("UI_Plate");
+                image.type = Image.Type.Sliced;
+                image.color = Paper;
+                image.raycastTarget = false;
+
+                var icon = UiRect("Icon", root).gameObject.AddComponent<Image>();
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                Corner(icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(64f, 64f), new Vector2(12f, 2f));
+
+                var title = UiText("Title", root, _ui.BoldFont, 24f, Ink);
+                title.fontSharedMaterial = _ui.BoldFont.material;
+                title.alignment = TextAlignmentOptions.Left;
+                AutoSize(title, 14f, 24f);
+                title.rectTransform.anchorMin = new Vector2(0f, 0.42f);
+                title.rectTransform.anchorMax = new Vector2(1f, 1f);
+                title.rectTransform.offsetMin = new Vector2(86f, 0f);
+                title.rectTransform.offsetMax = new Vector2(-14f, -8f);
+
+                var detail = UiText("Detail", root, _ui.Font, 20f, new Color(0.55f, 0.36f, 0.05f, 1f));
+                detail.alignment = TextAlignmentOptions.Left;
+                AutoSize(detail, 12f, 20f);
+                detail.rectTransform.anchorMin = new Vector2(0f, 0f);
+                detail.rectTransform.anchorMax = new Vector2(1f, 0.44f);
+                detail.rectTransform.offsetMin = new Vector2(86f, 8f);
+                detail.rectTransform.offsetMax = new Vector2(-14f, 0f);
+
+                var view = root.gameObject.AddComponent<ResultBadgeView>();
+                view.EditorSetup(icon, title, detail);
+                return root.gameObject;
+            }).GetComponent<ResultBadgeView>();
+        }
+
+        /// <summary>
+        /// Итоги: сетка значков заработанного (2 в ряд) под строками счёта, шаблон — копия Parts/ResultBadge.
+        /// Картинки значков — в UiConfig. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeResultsBadges()
+        {
+            if (_ui != null && _ui.BadgeAchievement == null)
+            {
+                _ui.BadgeAchievement = SpriteAt(Root + "/Art/Sprites/Trophy.png");
+                _ui.BadgeChest = SpriteAt(Root + "/Art/Sprites/Chest.png");
+                _ui.BadgeQuest = SpriteAt(Root + "/Art/Sprites/UI_Icon_Check.png");
+                _ui.BadgeMastery = _ui.DieFaces != null && _ui.DieFaces.Length > 5 ? _ui.DieFaces[5] : null;
+                EditorUtility.SetDirty(_ui);
+            }
+
+            var path = Prefabs + "/UI/ResultsWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var part = ResultBadgePart();
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var window = root.GetComponent<Zonk.UI.Windows.ResultsWindow>();
+                var lines = FindDeep(root.transform, "Lines") as RectTransform;
+                if (window == null || lines == null || FindDeep(root.transform, "Badges") != null)
+                    return;
+
+                var badges = UiRect("Badges", lines.parent);
+                badges.SetSiblingIndex(lines.GetSiblingIndex() + 1);
+                var grid = badges.gameObject.AddComponent<GridLayoutGroup>();
+                grid.cellSize = new Vector2(430f, 84f);
+                grid.spacing = new Vector2(14f, 12f);
+                grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+                grid.constraintCount = 2;
+                grid.childAlignment = TextAnchor.UpperCenter;
+
+                var template = (GameObject)PrefabUtility.InstantiatePrefab(part.gameObject, badges);
+                template.name = "BadgeTemplate";
+                template.SetActive(false);
+
+                window.EditorSetupBadges(badges, template.GetComponent<ResultBadgeView>());
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>Только шаги партии, итогов и кошелька, без полного Apply Comic UI (из консоли или меню).</summary>
         [MenuItem("Zonk/Setup/Upgrade Match HUD and Results", priority = 5)]
         public static void UpgradeHudAndResultsMenu()
         {
             _ui = AssetDatabase.LoadAssetAtPath<Zonk.UI.UiConfig>(ConfigsFolder + "/Ui/UiConfig.asset");
             UpgradeHudPanelAvatar();
+            UpgradeHudPortraitFrame();
             UpgradeResultsLines();
+            UpgradeWalletIcons();
+            UpgradeResultsBadges();
+            UpgradeCampaignBelowWallet();
+            UpgradeButtonPress();
+            UpgradeMainMenuFit();
+            UpgradeMainMenuIcons();
             AssetDatabase.SaveAssets();
         }
 

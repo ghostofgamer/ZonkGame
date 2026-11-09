@@ -50,6 +50,9 @@ namespace Zonk.Editor.Setup
         private static int _bursts;
         private static bool _burstShown;
         private static int _resultsStage;
+        private static int _menuVisits;
+        private static int _campaignVisits;
+        private static bool _menuHandled;
         private static float _finishAt = -1f;
         private static readonly HashSet<string> _taken = new HashSet<string>();
         private static RenderTexture _target;
@@ -119,6 +122,8 @@ namespace Zonk.Editor.Setup
                 _started = Time.realtimeSinceStartup;
                 _stepSince = _started;
                 _taken.Clear();
+                _menuVisits = 0;
+                _campaignVisits = 0;
                 EditorApplication.update += Tick;
                 Debug.Log("[Shots] started");
             }
@@ -166,7 +171,7 @@ namespace Zonk.Editor.Setup
             {
                 if (now >= _finishAt)
                 {
-                    Shot("90_after");
+
                     Stop();
                 }
                 return;
@@ -181,6 +186,7 @@ namespace Zonk.Editor.Setup
                 _window = top;
                 _stepSince = now;
                 _resultsStage = 0;
+                _menuHandled = false;
             }
 
             if (top == null)
@@ -190,17 +196,43 @@ namespace Zonk.Editor.Setup
             switch (top)
             {
                 case MainMenuWindow _:
-                    if (age > 3f)
+                    // Первый заход — кампания, второй (после итогов) — магазин, третий — конец.
+                    if (age > 3f && !_menuHandled)
                     {
-                        if (ShotOnce("01_menu"))
+                        _menuHandled = true;
+                        if (_menuVisits == 0)
+                        {
+                            Shot("01_menu");
                             Click(top, "_campaign");
-                        else if (age > 6f)
-                            Click(top, "_campaign");
+                        }
+                        else if (_menuVisits == 1)
+                        {
+                            Shot("85_menu_after");
+                            Click(top, "_shop");
+                        }
+                        else
+                        {
+                            _finishAt = now + 0.5f;
+                        }
+
+                        _menuVisits++;
                     }
                     break;
                 case CampaignWindow _:
-                    if (age > 2f && ShotOnce("02_campaign"))
-                        Click(top, "_play");
+                    // Первый раз — партия, после итогов («В меню» ведёт в кампанию) — назад в главное меню.
+                    if (age > 2f && !_menuHandled)
+                    {
+                        _menuHandled = true;
+                        if (_campaignVisits++ == 0)
+                        {
+                            Shot("02_campaign");
+                            Click(top, "_play");
+                        }
+                        else
+                        {
+                            Click(top, "_back");
+                        }
+                    }
                     break;
                 case StoryWindow _:
                     if (age > 1.5f && ShotOnce("03_story"))
@@ -220,7 +252,7 @@ namespace Zonk.Editor.Setup
                         Shot("81_results_b");
                         Click(top, "_menu");
                         _resultsStage = 2;
-                        _finishAt = now + 3f;
+
                     }
                     break;
                 default:

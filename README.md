@@ -2605,3 +2605,18 @@ analytics.SetUserProperty("chapter", 3);   // свойство игрока: с�
 - Очки над отложенными костями ставятся и на канвасе с камерой (`MatchHudWindow.PopupAsync`), не только на экранном.
 - Префабы правит `Zonk/Setup/Apply Comic UI` или отдельно `Zonk/Setup/Upgrade Match HUD and Results`.
   Снимки: `Test/hud_avatarka.png`, `Test/itogi_knopki.png`.
+
+### 2026-11-09 (сочность: кошелёк, итоги, меню, кнопки, комбинации)
+
+- Кошелёк значками: монета и молния перед числами вместо «Монеты: 14397», «Энергия: 11/5» (`Parts/Wallet`,
+  `WalletView.EditorSetupIcons`; без значков — по-старому словами). Молния — `Energy` в `Tools/Blender/zonk_ui.py`.
+- Итоги: заработанное (достижения, сундук, задания, мастерство) — значками сеткой 2×2 (`Parts/ResultBadge`,
+  `ResultBadgeView`, картинки `UiConfig.Badge*`), до 4 и «…и ещё N». В старом префабе без сетки — строками.
+- Крупная комбинация (от `GameConfig.BigKeepScore`) — плашка-взрыв: название крупно и «+очки»
+  (`MatchFeelConfig.BigKeepBurstHold`, 0 — выключить).
+- Кнопки вдавливаются под пальцем и пружинят обратно (`UiPress` на `Parts/Button` и кнопках окон не из детали; числа в префабе).
+- Меню: значки на кнопках (`Art/Sprites/Menu/Icon_*.png`, `menu_icons` в `zonk_ui.py`), панель по высоте кнопок (800).
+- Партия: портрет соперника в рамке, у босса золотая (`HudPlayerPanel._portraitFrame`).
+- Кампания: панель ниже на 36, кошелёк больше не налезает на кнопку следующей главы.
+- Всё применяет `Zonk/Setup/Apply Comic UI` или отдельно `Zonk/Setup/Upgrade Match HUD and Results`. Повторный запуск ничего не меняет.
+- Снимки (`Zonk/Debug/Capture Shots`) теперь заходят и в магазин после итогов.

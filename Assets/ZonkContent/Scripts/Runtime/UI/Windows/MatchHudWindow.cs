@@ -178,7 +178,8 @@ namespace Zonk.UI.Windows
             {
                 _players[i].SetCounting(_feel.BankCountDuration, _feel.CountPunch, _feel.CountPunchDuration);
                 _players[i].SetPlayer(participants[i].Name, participants[i].Color);
-                _players[i].SetPortrait(participants[i].Opponent != null ? participants[i].Opponent.Portrait : null);
+                var opponent = participants[i].Opponent;
+                _players[i].SetPortrait(opponent != null ? opponent.Portrait : null, opponent != null && opponent.IsBoss);
                 // Первый человек — игрок аккаунта: его аватар и рамка. Второй за тем же устройством своего облика не имеет.
                 if (participants[i].Opponent == null)
                 {

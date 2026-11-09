@@ -94,6 +94,9 @@ namespace Zonk.Configs
         [Tooltip("Искр на каждую кость при крупной комбинации")]
         public int BigKeepSparks = 6;
 
+        [Tooltip("Плашка-взрыв на крупную комбинацию (GameConfig.BigKeepScore): сколько секунд держится. 0 — без плашки")]
+        public float BigKeepBurstHold = 0.5f;
+
         [Tooltip("Толчок камеры при горячих костях: сила и длительность")]
         public Vector2 HotDiceCameraShake = new Vector2(0.1f, 0.35f);
 

@@ -355,6 +355,21 @@ def coin_icon():
                    (GOLD * 0.62, smooth(0, rim)), (GOLD * 0.62, smooth(0, mark)), (np.array([1.0, 0.97, 0.8]), smooth(0, shine)))
 
 
+def energy_icon():
+    """Энергия 64×64: зелёная молния с контуром, жёсткая тень, растр в тени, светлый блик по левой грани."""
+    size = 64
+    x, y = grid(size, size)
+    bolt = [(37, 3), (12, 36), (28, 36), (21, 61), (52, 23), (35, 23), (45, 3)]
+    shadow = [(px + 3, py + 3) for px, py in bolt]
+    shape = polygon_sdf(x, y, np.array(bolt))
+    drop = polygon_sdf(x, y, np.array(shadow))
+    shine = np.minimum(capsule(x, y, 36, 9, 22, 30, 2.0), capsule(x, y, 27, 42, 25, 49, 1.6))
+    green = np.where((((x - 30) + (y - 32)) > 10)[..., None] & (dots(x, y, 5, 1.2) > 0.5)[..., None],
+                     np.array([0.16, 0.55, 0.2]), np.array([0.36, 0.86, 0.3]))
+    return compose((INK, smooth(0, drop)), (INK, smooth(0, shape)), (green, smooth(-3.5, shape)),
+                   (np.array([0.85, 1.0, 0.7]), smooth(0, shine)))
+
+
 def trophy_icon():
     """Кубок 128×128 белый (цвет редкости задаёт Image.color): чаша, ручки, ножка, подставка, контур, растр в тени."""
     size = 128
@@ -452,6 +467,102 @@ def selected_frame():
     return compose((INK, np.maximum(smooth(0, drop), smooth(0, ring))), (np.dstack([grey, grey, grey]), smooth(-4.5, ring)))
 
 
+# ---------- Значки кнопок меню (96×96, белые с контуром: читаются на любой кнопке) ----------
+
+MENU_ICON = 96
+
+
+def menu_icon(shape):
+    """Белая фигура с чернильным контуром и жёсткой тенью, растр в тени. shape(x, y) — расстояние, меньше нуля внутри."""
+    x, y = grid(MENU_ICON, MENU_ICON)
+    body = shape(x, y)
+    drop = shape(x - 4, y - 4)
+    white = np.where((((x - 48) + (y - 48)) > 16)[..., None] & (dots(x, y, 6, 1.5) > 0.5)[..., None],
+                     np.array([0.8, 0.8, 0.8]), np.array([1.0, 1.0, 1.0]))
+    return compose((INK, smooth(0, drop)), (INK, smooth(0, body)), (white, smooth(-3.2, body)))
+
+
+def union(*parts):
+    result = parts[0]
+    for part in parts[1:]:
+        result = np.minimum(result, part)
+    return result
+
+
+def cut(shape, hole):
+    """Вырез: фигура без отверстия (контур проходит и по краю выреза)."""
+    return np.maximum(shape, -hole)
+
+
+def icon_shop(x, y):
+    """Сумка с ручкой."""
+    bag = rounded_box(x, y, 18, 36, 78, 84, 8)
+    handle = np.abs(np.hypot(x - 48, y - 36) - 15) - 6
+    handle = np.where(y > 38, 1e3, handle)
+    return union(bag, handle)
+
+
+def icon_dice(x, y):
+    """Кость с пятью точками."""
+    die = rounded_box(x, y, 14, 14, 82, 82, 14)
+    pips = union(*[np.hypot(x - px, y - py) - 6.5 for px, py in ((32, 32), (64, 32), (48, 48), (32, 64), (64, 64))])
+    return cut(die, pips)
+
+
+def icon_quests(x, y):
+    """Лист заданий с галочкой и строками."""
+    page = rounded_box(x, y, 20, 10, 76, 86, 8)
+    lines = union(capsule(x, y, 44, 32, 64, 32, 3.5), capsule(x, y, 44, 50, 64, 50, 3.5), capsule(x, y, 32, 68, 64, 68, 3.5))
+    tick = union(capsule(x, y, 28, 32, 32, 37, 3.2), capsule(x, y, 32, 37, 38, 26, 3.2))
+    return cut(page, union(lines, tick))
+
+
+def icon_hotseat(x, y):
+    """Двое: головы и плечи."""
+    left = union(np.hypot(x - 31, y - 31) - 15, rounded_box(x, y, 10, 52, 52, 88, 16))
+    right = union(np.hypot(x - 65, y - 31) - 15, rounded_box(x, y, 44, 52, 86, 88, 16))
+    gap = union(np.hypot(x - 65, y - 31) - 19, rounded_box(x, y, 40, 48, 90, 92, 20))
+    return union(cut(left, gap), right)
+
+
+def icon_leaderboards(x, y):
+    """Пьедестал: три ступени, первая выше."""
+    return union(rounded_box(x, y, 36, 26, 60, 86, 4), rounded_box(x, y, 12, 46, 38, 86, 4), rounded_box(x, y, 58, 58, 84, 86, 4))
+
+
+def icon_settings(x, y):
+    """Шестерёнка."""
+    a = np.arctan2(y - 48, x - 48)
+    teeth = np.hypot(x - 48, y - 48) - (30 + 8 * np.clip(np.cos(a * 8) * 2.2, -1, 1))
+    return cut(teeth, np.hypot(x - 48, y - 48) - 12)
+
+
+def icon_tower(x, y):
+    """Башня с зубцами."""
+    body = rounded_box(x, y, 26, 30, 70, 88, 3)
+    top = rounded_box(x, y, 18, 18, 78, 36, 3)
+    notches = union(rounded_box(x, y, 31, 8, 41, 26, 2), rounded_box(x, y, 55, 8, 65, 26, 2))
+    door = rounded_box(x, y, 40, 62, 56, 92, 7)
+    return cut(cut(union(body, top), notches), door)
+
+
+def icon_endless(x, y):
+    """Бесконечность."""
+    return np.minimum(np.abs(np.hypot(x - 31, y - 48) - 15) - 6, np.abs(np.hypot(x - 65, y - 48) - 15) - 6)
+
+
+MENU_ICONS = {"Shop": icon_shop, "Dice": icon_dice, "Quests": icon_quests, "HotSeat": icon_hotseat,
+              "Leaderboards": icon_leaderboards, "Settings": icon_settings, "Tower": icon_tower, "EndlessRun": icon_endless}
+
+
+def menu_icons():
+    """Значки кнопок меню: Art/Sprites/Menu/Icon_<кнопка>.png (ZonkSetup ставит их слева от подписи)."""
+    folder = os.path.join(SPRITES, "Menu")
+    os.makedirs(folder, exist_ok=True)
+    for name, shape in MENU_ICONS.items():
+        save("Icon_" + name, menu_icon(shape), folder)
+
+
 def main():
     comic = os.path.join(SPRITES, "Comic")
     os.makedirs(comic, exist_ok=True)
@@ -469,6 +580,8 @@ def main():
     save("Star_Gold", gold_star())
     save("Star_Gray", gray_star())
     save("Coin", coin_icon())
+    save("Energy", energy_icon())                # значок энергии в кошельке (Parts/Wallet)
+    menu_icons()                                 # значки кнопок меню (Art/Sprites/Menu)
     save("Trophy", trophy_icon())                # белый: цвет редкости задаёт Image.color
     save("Chest", chest_icon())
     save("UI_Badge_Level", level_badge())       # подложка номера уровня (Parts/PlayerLevel)
@@ -479,9 +592,11 @@ def main():
 if __name__ == "__main__" and "--only" in sys.argv:
     # Только названные спрайты (через запятую): остальные не перерисовываются.
     _map = {"Icon_RulesBook": rules_book, "UI_Icon_Close": close_icon, "UI_Icon_Plus": plus_icon, "Star_Gold": gold_star,
-            "Star_Gray": gray_star, "Coin": coin_icon, "Trophy": trophy_icon, "Chest": chest_icon, "UI_Badge_Level": level_badge,
+            "Star_Gray": gray_star, "Coin": coin_icon, "Energy": energy_icon, "Trophy": trophy_icon, "Chest": chest_icon, "UI_Badge_Level": level_badge,
             "UI_Icon_Check": check_badge, "UI_Frame_Selected": selected_frame}
-    for _name in sys.argv[sys.argv.index("--only") + 1].split(","):
+    if "--menu" in sys.argv:
+        menu_icons()
+    for _name in [n for n in sys.argv[sys.argv.index("--only") + 1].split(",") if n]:
         save(_name, _map[_name]())
 elif __name__ == "__main__":
     main()

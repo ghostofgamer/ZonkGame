@@ -26,6 +26,12 @@ namespace Zonk.UI.Views
         [SerializeField] private TMP_Text _coins;
         [SerializeField] private TMP_Text _energy;
 
+        [Tooltip("Значки монеты и энергии перед числами; есть — пишется только число, без слов «Монеты:»")]
+        [SerializeField] private UnityEngine.UI.Image _coinIcon;
+        [SerializeField] private UnityEngine.UI.Image _energyIcon;
+
+        private const string NumberOnly = "{0}";
+
         private IWallet _wallet;
         private GameConfig _config;
         private ILocalization _localization;
@@ -63,6 +69,13 @@ namespace Zonk.UI.Views
             _coins = coins;
             _energy = energy;
         }
+        public void EditorSetupIcons(UnityEngine.UI.Image coinIcon, UnityEngine.UI.Image energyIcon)
+        {
+            _coinIcon = coinIcon;
+            _energyIcon = energyIcon;
+        }
+
+        public bool HasIcons => _coinIcon != null && _energyIcon != null;
 #endif
 
         private void OnEnable()
@@ -148,13 +161,13 @@ namespace Zonk.UI.Views
             var energyAmount = _wallet.Get(_config.Energy);
             var next = _wallet.TimeToNextRegen(_config.Energy);
             var regenSeconds = next.HasValue ? (int)next.Value.TotalSeconds : -1;
-            var template = _localization.Get("ui.energy");
+            var template = _energyIcon != null ? NumberOnly : _localization.Get("ui.energy");
             if (energyAmount == _shownEnergy && regenSeconds == _shownRegenSeconds && ReferenceEquals(template, _shownEnergyTemplate))
                 return;
 
             // «Энергия: 3/5» собирается, только когда меняется запас (или язык); таймер — каждую секунду, без строк.
             if (energyAmount != _shownEnergy || !ReferenceEquals(template, _shownEnergyTemplate))
-                _energyHead = UiFormat.Format(_localization, "ui.energy", energyAmount, _config.Energy != null && _wallet != null ? _wallet.CapOf(_config.Energy) : 0);
+                _energyHead = EnergyHead(energyAmount, _config.Energy != null && _wallet != null ? _wallet.CapOf(_config.Energy) : 0);
 
             _shownEnergy = energyAmount;
             _shownRegenSeconds = regenSeconds;
@@ -163,6 +176,12 @@ namespace Zonk.UI.Views
                 _energy.text = _energyHead;
             else
                 SetEnergyWithTimer(regenSeconds);
+        }
+
+        /// <summary>«3/5» рядом со значком или «Энергия: 3/5» словами. Собирается только при смене запаса или языка.</summary>
+        private string EnergyHead(int amount, int cap)
+        {
+            return _energyIcon != null ? amount + "/" + cap : UiFormat.Format(_localization, "ui.energy", amount, cap);
         }
 
         /// <summary>«Энергия: 3/5  4:07» в общий буфер символов: таймер тикает раз в секунду без выделения памяти.</summary>
@@ -203,7 +222,7 @@ namespace Zonk.UI.Views
 
             _shownCoins = coins;
             // Во время накрутки меняется каждый кадр: число без сборки строки.
-            _coinsText.Set(_coins, _localization.Get("ui.coins"), coins);
+            _coinsText.Set(_coins, _coinIcon != null ? NumberOnly : _localization.Get("ui.coins"), coins);
         }
 
         /// <summary>

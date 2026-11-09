@@ -427,7 +427,15 @@ namespace Zonk.MatchFlow
 
                 // Крупная комбинация: соперник может в сердцах ударить по столу.
                 if (!keep.HotDice && keep.Score.Score >= _config.BigKeepScore)
+                {
                     _reactions.Fire(player, MatchEventType.SelfBigKeep, MatchEventType.OtherBigKeep);
+
+                    // Плашка-взрыв: название комбинации крупно и очки под ним. Событие редкое — строка собирается здесь.
+                    var feel = _config.Feel;
+                    var comboKey = ComboNames.KeyFor(keep.Score);
+                    if (feel != null && feel.BigKeepBurstHold > 0f && !string.IsNullOrEmpty(comboKey))
+                        await hud.BurstAsync(_kit.T(comboKey), "+" + keep.Score.Score, UiColors.Gold, false, feel.BigKeepBurstHold, ct);
+                }
 
                 if (keep.HotDice)
                 {

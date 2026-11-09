@@ -420,12 +420,19 @@ namespace Zonk.Editor.Setup
             UpgradeOpponentRowPart();
             UpgradeHudPanelPart();
             UpgradeHudPanelAvatar();
+            UpgradeHudPortraitFrame();
             UpgradeResultsLines();
+            UpgradeWalletIcons();
+            UpgradeResultsBadges();
+            UpgradeCampaignBelowWallet();
+            UpgradeButtonPress();
             UpgradeShopCardPart();
             UpgradeEquippedMarks();
             UpgradeAvatarFrameRect();
             UpgradeHudLayout();
             UpgradeMainMenu();
+            UpgradeMainMenuFit();
+            UpgradeMainMenuIcons();
         }
 
         private static void SkinPrefab(string path, List<KeyValuePair<Color, Color>> map)

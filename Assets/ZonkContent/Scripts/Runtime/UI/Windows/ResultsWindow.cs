@@ -52,6 +52,12 @@ namespace Zonk.UI.Windows
         [Tooltip("Блок «Дальше»: ради чего играть следующую партию")]
         [SerializeField] private UiLabelPlate _nextGoal;
 
+        [Tooltip("Сетка значков заработанного (достижения, сундук, задания). Пусто — строками текста")]
+        [SerializeField] private RectTransform _badges;
+
+        [Tooltip("Шаблон значка: вложенный префаб Parts/ResultBadge, неактивный")]
+        [SerializeField] private ResultBadgeView _badgeTemplate;
+
         private UiConfig _uiConfig;
         private readonly Choice<ResultsChoice> _choice = new Choice<ResultsChoice>();
 
@@ -77,6 +83,11 @@ namespace Zonk.UI.Windows
             _headline = headline;
             _nextGoal = nextGoal;
         }
+        public void EditorSetupBadges(RectTransform badges, ResultBadgeView badgeTemplate)
+        {
+            _badges = badges;
+            _badgeTemplate = badgeTemplate;
+        }
 #endif
 
         [Zenject.Inject]
@@ -91,6 +102,10 @@ namespace Zonk.UI.Windows
         {
             _lineTemplate.gameObject.SetActive(false);
             _rewardTemplate.gameObject.SetActive(false);
+            if (_badgeTemplate != null)
+                _badgeTemplate.gameObject.SetActive(false);
+            if (_badges != null)
+                _badges.gameObject.SetActive(false);
             if (_burst != null)
                 _burst.gameObject.SetActive(false);
             if (_nextGoal != null)
@@ -164,6 +179,41 @@ namespace Zonk.UI.Windows
             _nextGoal.gameObject.SetActive(!string.IsNullOrEmpty(text));
             if (!string.IsNullOrEmpty(text))
                 _nextGoal.Label.text = "<b><color=#" + ColorUtility.ToHtmlStringRGB(UiColors.Bad) + ">" + title + "</color></b>\n" + text;
+        }
+
+        /// <summary>Заработанное показывается значками (есть сетка и шаблон в префабе).</summary>
+        public bool HasBadges => _badges != null && _badgeTemplate != null;
+
+        /// <summary>Значок заработанного: картинка вида, название и награда мелко. Без сетки — ничего (вызывающий пишет строку).</summary>
+        public void AddBadge(ResultBadgeKind kind, string title, string detail)
+        {
+            if (!HasBadges)
+                return;
+
+            _badges.gameObject.SetActive(true);
+            var badge = Instantiate(_badgeTemplate, _badges, false);
+            badge.gameObject.SetActive(true);
+            badge.Set(BadgeSprite(kind), BadgeColor(kind), title, detail);
+        }
+
+        private Sprite BadgeSprite(ResultBadgeKind kind)
+        {
+            if (_uiConfig == null)
+                return null;
+
+            switch (kind)
+            {
+                case ResultBadgeKind.Chest: return _uiConfig.BadgeChest;
+                case ResultBadgeKind.Quest: return _uiConfig.BadgeQuest;
+                case ResultBadgeKind.Mastery: return _uiConfig.BadgeMastery;
+                default: return _uiConfig.BadgeAchievement;
+            }
+        }
+
+        private static Color BadgeColor(ResultBadgeKind kind)
+        {
+            // Кубок белый в рисунке: красится золотом. Сундук, галочка и грань — свои цвета в картинке.
+            return kind == ResultBadgeKind.Achievement ? UiColors.Gold : Color.white;
         }
 
         /// <summary>Строка про заработанное за партию: достижение, задание, сундук. Цвет — как у важности.</summary>

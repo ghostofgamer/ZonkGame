@@ -1,0 +1,152 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Zonk.UI.Views
+{
+    /// <summary>
+    /// Кнопка вдавливается под пальцем и пружинит обратно с перелётом: нажатие чувствуется, а не только темнеет.
+    /// Вешается на корень кнопки (деталь Parts/Button), числа — в префабе. Выключенная кнопка не вдавливается.
+    /// Каждый кадр ничего не выделяет; без анимации Update сразу выходит.
+    /// </summary>
+    public sealed class UiPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        [Tooltip("Масштаб нажатой кнопки")]
+        [SerializeField] private float _pressedScale = 0.92f;
+
+        [Tooltip("Сдвиг вниз нажатой кнопки (в тень), единицы холста")]
+        [SerializeField] private float _pressedDrop = 4f;
+
+        [Tooltip("Сколько секунд кнопка уходит вниз")]
+        [SerializeField] private float _pressTime = 0.05f;
+
+        [Tooltip("Сколько секунд кнопка возвращается с перелётом")]
+        [SerializeField] private float _releaseTime = 0.24f;
+
+        private Button _button;
+        private RectTransform _rect;
+        private Vector3 _baseScale = Vector3.one;
+        private Vector2 _basePosition;
+        private bool _captured;
+        private bool _drop;
+        private bool _pressed;
+        private float _time = -1f;
+        private float _from;
+
+        // Насколько кнопка нажата сейчас: 0 — отпущена, 1 — вдавлена (с перелётом бывает меньше 0).
+        private float _depth;
+
+#if UNITY_EDITOR
+        public void EditorSetup(float pressedScale, float pressedDrop, float pressTime, float releaseTime)
+        {
+            _pressedScale = pressedScale;
+            _pressedDrop = pressedDrop;
+            _pressTime = pressTime;
+            _releaseTime = releaseTime;
+        }
+#endif
+
+        private void Awake()
+        {
+            _button = GetComponent<Button>();
+            _rect = (RectTransform)transform;
+        }
+
+        private void OnDisable()
+        {
+            // Окно закрыли посреди нажатия: вернуть как было, иначе следующий показ начнётся вдавленным.
+            if (_captured)
+                Apply(0f);
+            _pressed = false;
+            _time = -1f;
+            _depth = 0f;
+            _captured = false;
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (_button != null && !_button.IsInteractable())
+                return;
+
+            Capture();
+            _pressed = true;
+            Begin();
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            Release();
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            Release();
+        }
+
+        private void Release()
+        {
+            if (!_pressed)
+                return;
+
+            _pressed = false;
+            Begin();
+        }
+
+        /// <summary>Исходные масштаб и место запоминаются в начале нажатия: раскладка могла их сменить.</summary>
+        private void Capture()
+        {
+            if (_captured)
+                return;
+
+            _captured = true;
+            _baseScale = _rect.localScale;
+            _basePosition = _rect.anchoredPosition;
+            // В раскладке место задаёт она: сдвиг вниз только у свободной кнопки, иначе раскладка вернёт её рывком.
+            _drop = _rect.parent == null || _rect.parent.GetComponent<LayoutGroup>() == null;
+        }
+
+        private void Begin()
+        {
+            _from = _depth;
+            _time = 0f;
+        }
+
+        private void Update()
+        {
+            if (_time < 0f)
+                return;
+
+            _time += Time.unscaledDeltaTime;
+            if (_pressed)
+            {
+                var t = _pressTime > 0f ? Mathf.Clamp01(_time / _pressTime) : 1f;
+                _depth = Mathf.Lerp(_from, 1f, t);
+                if (t >= 1f)
+                    _time = -1f;
+            }
+            else
+            {
+                var t = _releaseTime > 0f ? Mathf.Clamp01(_time / _releaseTime) : 1f;
+                // Пружина: проскакивает чуть выше покоя и успокаивается.
+                _depth = _from * (1f - t) * Mathf.Cos(t * Mathf.PI * 1.5f);
+                if (t >= 1f)
+                {
+                    _depth = 0f;
+                    _time = -1f;
+                }
+            }
+
+            Apply(_depth);
+            if (_time < 0f && !_pressed)
+                _captured = false;
+        }
+
+        private void Apply(float depth)
+        {
+            var scale = 1f + (_pressedScale - 1f) * depth;
+            _rect.localScale = _baseScale * scale;
+            if (_drop)
+                _rect.anchoredPosition = _basePosition + new Vector2(0f, -_pressedDrop * depth);
+        }
+    }
+}

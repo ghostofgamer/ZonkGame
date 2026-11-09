@@ -13,6 +13,12 @@ namespace Zonk.UI.Views
         [SerializeField] private TMP_Text _score;
         [SerializeField] private Image _portrait;
 
+        [Tooltip("Рамка портрета соперника (у босса — золотая). Пусто — портрет без рамки")]
+        [SerializeField] private Image _portraitFrame;
+
+        [SerializeField] private Color _portraitFrameColor = new Color(0.082f, 0.063f, 0.047f, 1f);
+        [SerializeField] private Color _bossFrameColor = new Color(1f, 0.776f, 0.18f, 1f);
+
         [Tooltip("Аватар с рамкой игрока (деталь Parts/PlayerAvatar); в старой детали пусто — места нет")]
         [SerializeField] private PlayerAvatarView _avatar;
 
@@ -46,9 +52,29 @@ namespace Zonk.UI.Views
 
             _portrait.sprite = portrait;
             _portrait.gameObject.SetActive(portrait != null);
+            if (_portraitFrame != null && portrait == null)
+                _portraitFrame.gameObject.SetActive(false);
             if (portrait != null && _avatar != null)
                 _avatar.gameObject.SetActive(false);
         }
+
+        /// <summary>Портрет соперника в рамке: у босса золотая. null — место скрыто.</summary>
+        public void SetPortrait(Sprite portrait, bool boss)
+        {
+            SetPortrait(portrait);
+            if (_portraitFrame == null)
+                return;
+
+            _portraitFrame.gameObject.SetActive(portrait != null);
+            _portraitFrame.color = boss ? _bossFrameColor : _portraitFrameColor;
+        }
+
+#if UNITY_EDITOR
+        public void EditorSetupPortraitFrame(Image frame)
+        {
+            _portraitFrame = frame;
+        }
+#endif
 
         /// <summary>Аватар и рамка, надетые у игрока аккаунта (на месте портрета). Без детали — ничего.</summary>
         public void ShowOwnAvatar()

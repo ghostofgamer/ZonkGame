@@ -90,6 +90,12 @@ namespace Zonk.UI
         [Tooltip("Монетка, которая летит в кошелёк при получении монет")]
         public Sprite CoinSprite;
 
+        [Tooltip("Значки заработанного в итогах (Parts/ResultBadge): достижение, сундук, задание, мастерство кости")]
+        public Sprite BadgeAchievement;
+        public Sprite BadgeChest;
+        public Sprite BadgeQuest;
+        public Sprite BadgeMastery;
+
         [Header("Языки")]
         [Tooltip("Флаг каждого языка для кнопки языка в настройках и окна выбора. Нет флага — только название")]
         public System.Collections.Generic.List<LanguageFlag> LanguageFlags = new System.Collections.Generic.List<LanguageFlag>();
