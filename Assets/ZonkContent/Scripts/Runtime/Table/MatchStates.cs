@@ -450,6 +450,7 @@ namespace Zonk.Table
     {
         private readonly IQuestService _quests;
         private readonly UiKit _kit;
+        private readonly Zonk.Analytics.GameAnalytics _analytics;
         private readonly HotSeatSettings _settings;
         private readonly GameConfig _config;
         private readonly ContentDatabase _content;
@@ -463,9 +464,11 @@ namespace Zonk.Table
 
         public HotSeatState(HotSeatSettings settings, GameConfig config, ContentDatabase content,
             IInventory inventory, OwnedContent owned, ParticipantFactory participants, MatchRunner runner,
-            MatchAftermath aftermath, IPlatformService platform, IUiService ui, IQuestService quests, UiKit kit)
+            MatchAftermath aftermath, IPlatformService platform, IUiService ui, IQuestService quests, UiKit kit,
+            [Zenject.InjectOptional] Zonk.Analytics.GameAnalytics analytics = null)
         {
             _kit = kit;
+            _analytics = analytics;
             _quests = quests;
             _settings = settings;
             _config = config;
@@ -549,6 +552,7 @@ namespace Zonk.Table
                     Surrendered = outcome.Surrendered,
                     Dice = outcome.Winner >= 0 ? players[outcome.Winner].Dice : null,
                 });
+                _analytics?.HotSeatFinished(data.Target, outcome.Surrendered, outcome.Seconds);
 
                 var choice = await _aftermath.ShowAsync(outcome, players, mode != null ? mode.WinRewards : null,
                     mode != null ? mode.InterstitialTrigger : null, true, ct, menuText: _kit.T("hotseat.settings"));

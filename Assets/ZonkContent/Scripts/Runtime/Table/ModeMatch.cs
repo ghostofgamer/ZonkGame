@@ -72,9 +72,10 @@ namespace Zonk.Table
         private readonly IPlatformService _platform;
         private readonly IQuestService _quests;
         private readonly GameConfig _config;
+        private readonly Zonk.Analytics.GameAnalytics _analytics;
 
         public ModeMatch(UiKit kit, ParticipantFactory participants, MatchRunner runner, IPlatformService platform,
-            IQuestService quests, GameConfig config)
+            IQuestService quests, GameConfig config, [Zenject.InjectOptional] Zonk.Analytics.GameAnalytics analytics = null)
         {
             _kit = kit;
             _participants = participants;
@@ -82,6 +83,7 @@ namespace Zonk.Table
             _platform = platform;
             _quests = quests;
             _config = config;
+            _analytics = analytics;
         }
 
         public async UniTask<ModeMatchResult> PlayAsync(ModeMatchSetup setup, CancellationToken ct)
@@ -145,6 +147,10 @@ namespace Zonk.Table
                 VsBoss = setup.Opponent.IsBoss,
                 Dice = me.Dice,
             });
+
+            var scores = outcome.Match.Players;
+            _analytics?.MatchFinished(setup.Mode, setup.Opponent != null ? setup.Opponent.Id : null, won, outcome.Surrendered,
+                scores[0].Score, scores.Count > 1 ? scores[1].Score : 0, outcome.Seconds);
 
             return new ModeMatchResult { Outcome = outcome, Players = players, Won = won };
         }

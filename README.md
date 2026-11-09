@@ -2662,3 +2662,13 @@ analytics.SetUserProperty("chapter", 3);   // свойство игрока: с�
 - Итоги: «Удвоить за рекламу» — в ряду с «Меню» и «Ещё раз» (при победе со значками вылезала ниже панели).
 - Магазин: две вкладки «Рамка» (лоток и аватарка) — у лотка теперь «Бортик» (ru) и «Kenar» (tr), `slot.rim`.
 - Ориентация: только альбомная, поворот между двумя альбомными сторонами (`allowedAutorotateToPortrait*` выключены).
+
+### 2026-11-09 (аналитика: партии, реклама, покупки)
+
+- `GameAnalytics` (все события игры — здесь, схема в комментарии класса):
+  - `match` → `campaign|tower|endless_run` → `win|loss|surrender` → ID соперника: счёт, счёт соперника, уровень игрока, секунды
+    (`MatchFinished`, вызывает `ModeMatch` — через него идут кампания, башня и забег);
+  - `match` → `hotseat` → `finished|surrender`: цель и секунды (`HotSeatFinished`, `HotSeatState`);
+  - `ads` → `rewarded` → итог (`RewardOutcome`), параметр `placement` — по событию `IRewardService.Completed`;
+  - `purchase` → `delivered` → ID товара, параметр `platform` — по событию `IPurchaseFlow.Delivered`.
+- Межстраничной рекламы в аналитике пока нет: у `IInterstitialService` нет события показа (правка шаблона).
