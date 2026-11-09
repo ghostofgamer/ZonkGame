@@ -20,6 +20,12 @@ namespace Zonk.UI.Windows
     {
         [SerializeField] private TMP_Text _title;
         [SerializeField] private RectTransform _tabs;
+
+        [Tooltip("Стрелки по краям ленты вкладок: листают её и гаснут, когда дальше некуда. Пусто — только пальцем")]
+        [SerializeField] private UiButtonView _tabsLeft;
+        [SerializeField] private UiButtonView _tabsRight;
+
+        private UnityEngine.UI.ScrollRect _tabsScroll;
         [SerializeField] private UiButtonView _tabTemplate;
         [SerializeField] private UiButtonView _back;
 
@@ -132,7 +138,58 @@ namespace Zonk.UI.Windows
             if (_spotRowTemplate != null)
                 _spotRowTemplate.gameObject.SetActive(false);
             _back.OnClick(() => _close.Set(true));
+            _tabsScroll = _tabs != null ? _tabs.GetComponentInParent<UnityEngine.UI.ScrollRect>() : null;
+            if (_tabsScroll != null && _tabsLeft != null && _tabsRight != null)
+            {
+                _tabsLeft.OnClick(() => ScrollTabs(-1f));
+                _tabsRight.OnClick(() => ScrollTabs(1f));
+                _tabsScroll.onValueChanged.AddListener(_ => RefreshTabArrows());
+            }
         }
+
+        /// <summary>Лента вкладок на «страницу» (0.8 видимой ширины) влево или вправо.</summary>
+        private void ScrollTabs(float direction)
+        {
+            var viewport = _tabsScroll.viewport != null ? _tabsScroll.viewport : (RectTransform)_tabsScroll.transform;
+            var hidden = _tabs.rect.width - viewport.rect.width;
+            if (hidden <= 1f)
+                return;
+
+            var step = viewport.rect.width * 0.8f / hidden;
+            _tabsScroll.horizontalNormalizedPosition = Mathf.Clamp01(_tabsScroll.horizontalNormalizedPosition + direction * step);
+            RefreshTabArrows();
+        }
+
+        /// <summary>Стрелки ленты — после первой раскладки: до неё ширина вкладок ещё не посчитана.</summary>
+        private async UniTaskVoid RefreshTabArrowsLaterAsync(CancellationToken ct)
+        {
+            if (await UniTask.Yield(PlayerLoopTiming.PostLateUpdate, ct).SuppressCancellationThrow())
+                return;
+            RefreshTabArrows();
+        }
+
+        /// <summary>Стрелка гаснет, когда в её сторону листать некуда; все вкладки влезли — гаснут обе.</summary>
+        private void RefreshTabArrows()
+        {
+            if (_tabsScroll == null || _tabsLeft == null || _tabsRight == null)
+                return;
+
+            var viewport = _tabsScroll.viewport != null ? _tabsScroll.viewport : (RectTransform)_tabsScroll.transform;
+            var overflow = _tabs.rect.width > viewport.rect.width + 1f;
+            var position = _tabsScroll.horizontalNormalizedPosition;
+            _tabsLeft.Interactable = overflow && position > 0.01f;
+            _tabsRight.Interactable = overflow && position < 0.99f;
+        }
+
+#if UNITY_EDITOR
+        public bool HasTabArrows => _tabsLeft != null && _tabsRight != null;
+
+        public void EditorSetupTabArrows(UiButtonView left, UiButtonView right)
+        {
+            _tabsLeft = left;
+            _tabsRight = right;
+        }
+#endif
 
         private void OnDestroy()
         {
@@ -233,6 +290,7 @@ namespace Zonk.UI.Windows
         public async UniTask RunAsync(CancellationToken ct, ContentConfig focus = null)
         {
             _ct = ct;
+            RefreshTabArrowsLaterAsync(ct).Forget();
             switch (focus)
             {
                 case ThemeSetConfig theme:

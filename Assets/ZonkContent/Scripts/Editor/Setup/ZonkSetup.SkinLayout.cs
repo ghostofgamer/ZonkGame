@@ -622,6 +622,110 @@ namespace Zonk.Editor.Setup
             }
         }
 
+        /// <summary>
+        /// Памятка комбинаций в партии: книжка правил (UiConfig.RulesIcon) внизу слева, правее «Фраз». Нажатие ставит
+        /// партию на паузу и открывает правила. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeHudRulesButton()
+        {
+            var path = Prefabs + "/UI/MatchHudWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null || _ui.RulesIcon == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var window = root.GetComponent<Zonk.UI.Windows.MatchHudWindow>();
+                if (window == null || window.HasRulesButton)
+                    return;
+
+                var rect = UiRect("Rules", root.transform);
+                Corner(rect, new Vector2(0f, 0f), new Vector2(96f, 96f), new Vector2(300f, 20f));
+                var image = rect.gameObject.AddComponent<Image>();
+                image.sprite = _ui.RulesIcon;
+                image.preserveAspect = true;
+                var button = rect.gameObject.AddComponent<Button>();
+                button.targetGraphic = image;
+                rect.gameObject.AddComponent<UiPress>();
+                window.EditorSetupRules(button);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
+        /// Магазин: стрелки «‹ ›» по краям ленты вкладок — видно, что лента листается (крайняя вкладка обрезалась без
+        /// подсказки). Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeShopTabArrows()
+        {
+            var path = Prefabs + "/UI/ShopWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var window = root.GetComponent<Zonk.UI.Windows.ShopWindow>();
+                var strip = FindDeep(root.transform, "Tabs");
+                if (window == null || strip == null || window.HasTabArrows || strip.GetComponent<ScrollRect>() == null)
+                    return;
+
+                var row = strip.parent;
+                var left = ButtonView("TabsLeft", row, 30, _ui.Palette.Button);
+                left.transform.SetSiblingIndex(strip.GetSiblingIndex());
+                var right = ButtonView("TabsRight", row, 30, _ui.Palette.Button);
+                right.transform.SetSiblingIndex(strip.GetSiblingIndex() + 1);
+                foreach (var arrow in new[] { left, right })
+                    Width(arrow, 64, 0);
+                left.SetText("<");
+                right.SetText(">");
+                window.EditorSetupTabArrows(left, right);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
+        /// Подпись на плашке-взрыве («Твой ход!», «+1000», награда за уровень): белая заглавными и крупнее — золотая 34
+        /// терялась на голубой и оранжевой плашке. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeBurstCaption()
+        {
+            var path = PartsFolder + "/ComicBurst.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var caption = FindDeep(root.transform, "Caption");
+                var text = caption != null ? caption.GetComponent<TMP_Text>() : null;
+                if (text == null || text.fontSizeMax >= 60f)
+                    return;
+
+                text.color = Color.white;
+                text.fontStyle |= FontStyles.UpperCase;
+                text.enableAutoSizing = true;
+                text.fontSizeMin = 24f;
+                text.fontSizeMax = 60f;
+                text.rectTransform.anchorMin = new Vector2(0.18f, 0.12f);
+                text.rectTransform.anchorMax = new Vector2(0.82f, 0.33f);
+                text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         /// <summary>Статус на карточке магазина («Есть», «Выбрано») жирный и крупнее: был мелкий и серый. Повторный запуск ничего не меняет.</summary>
         private static void UpgradeShopCardState()
         {
@@ -813,6 +917,9 @@ namespace Zonk.Editor.Setup
             UpgradeShopCardState();
             UpgradeTalentSelection();
             UpgradeHotSeatCups();
+            UpgradeBurstCaption();
+            UpgradeHudRulesButton();
+            UpgradeShopTabArrows();
             AssetDatabase.SaveAssets();
 
             // Обычная кость без иконки: снять только её (принятые иконки остальных не трогаются).

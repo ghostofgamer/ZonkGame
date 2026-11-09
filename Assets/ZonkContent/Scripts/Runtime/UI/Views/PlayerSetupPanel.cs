@@ -86,13 +86,19 @@ namespace Zonk.UI.Views
             _title.color = color;
             _diceLabel.text = localization.Get("hotseat.dice");
 
-            if (string.IsNullOrEmpty(player.Name))
-                player.Name = Format("hotseat.player", index + 1);
-            _name.text = player.Name;
+            // Имя по умолчанию («Игрок 1») не хранится: при смене языка оно меняется вместе с ним. Старое сохранение с таким
+            // именем текстом на текущем языке очищается.
+            var defaultName = Format("hotseat.player", index + 1);
+            if (player.Name == defaultName)
+                player.Name = null;
+            _name.text = string.IsNullOrEmpty(player.Name) ? defaultName : player.Name;
             _name.onEndEdit.RemoveAllListeners();
             _name.onEndEdit.AddListener(value =>
             {
-                player.Name = string.IsNullOrWhiteSpace(value) ? Format("hotseat.player", index + 1) : value.Trim();
+                var trimmed = value != null ? value.Trim() : null;
+                player.Name = string.IsNullOrEmpty(trimmed) || trimmed == defaultName ? null : trimmed;
+                if (player.Name == null)
+                    _name.text = defaultName;
                 settings.Save();
             });
 

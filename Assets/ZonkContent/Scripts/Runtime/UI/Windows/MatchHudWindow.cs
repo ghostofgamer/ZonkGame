@@ -39,6 +39,9 @@ namespace Zonk.UI.Windows
         [SerializeField] private RectTransform _phrasesPanel;
         [SerializeField] private UiButtonView _phraseTemplate;
 
+        [Tooltip("Книжка правил: памятка комбинаций, партия стоит. Пусто — только через паузу")]
+        [SerializeField] private Button _rulesButton;
+
         [Header("Комикс (детали Parts; в старом префабе пусто — обычные надписи)")]
         [SerializeField] private ComicBurstView _burst;
         [SerializeField] private Image _turnPlate;
@@ -71,6 +74,9 @@ namespace Zonk.UI.Windows
 
         public event Action<PhraseConfig> PhraseChosen;
         public event Action PauseRequested;
+
+        /// <summary>Нажата памятка комбинаций (книжка правил в HUD).</summary>
+        public event Action RulesRequested;
 
         private bool _hintHidden;
         private Canvas _canvas;
@@ -123,6 +129,13 @@ namespace Zonk.UI.Windows
             _rollFire = rollFire;
         }
 
+        public bool HasRulesButton => _rulesButton != null;
+
+        public void EditorSetupRules(Button rules)
+        {
+            _rulesButton = rules;
+        }
+
         public void EditorSetupHudLayout(GameObject hintPlate, Vector2 turnPlateOffset)
         {
             _hintPlate = hintPlate;
@@ -148,6 +161,8 @@ namespace Zonk.UI.Windows
             _roll.OnClick(() => _action.Set(HudAction.Roll));
             _bank.OnClick(() => _action.Set(HudAction.Bank));
             _pause.OnClick(() => PauseRequested?.Invoke());
+            if (_rulesButton != null)
+                _rulesButton.onClick.AddListener(() => RulesRequested?.Invoke());
             _phrasesButton.OnClick(() => _phrasesPanel.gameObject.SetActive(!_phrasesPanel.gameObject.activeSelf));
             HideButtons();
         }

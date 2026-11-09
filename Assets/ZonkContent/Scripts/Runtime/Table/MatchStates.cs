@@ -71,7 +71,7 @@ namespace Zonk.Table
         public async UniTask<ResultsChoice> ShowAsync(MatchOutcome outcome, IReadOnlyList<MatchParticipant> participants,
             IReadOnlyList<Reward> rewards, string interstitialTrigger, bool canAgain, CancellationToken ct,
             IReadOnlyList<GrantedReward> alreadyGranted = null, IReadOnlyList<string> notes = null, int starMask = 0,
-            int starCount = 0, string againText = null, string nextGoal = null)
+            int starCount = 0, string againText = null, string nextGoal = null, string menuText = null)
         {
             var match = outcome.Match;
             var winner = outcome.Winner >= 0 ? participants[outcome.Winner] : null;
@@ -126,7 +126,7 @@ namespace Zonk.Table
                 againText = _kit.T("results.rematch");
 
             ResultsChoice choice;
-            var screen = await _ui.OpenAsync<ResultsWindow>(ct, w => w.Setup(match, title, color, granted, canDouble, canAgain, allNotes, againText));
+            var screen = await _ui.OpenAsync<ResultsWindow>(ct, w => w.Setup(match, title, color, granted, canDouble, canAgain, allNotes, againText, menuText));
             screen.PlayCoinsGained(granted, _coinsCurrency);
             screen.ShowStars(starMask, starCount);
             if (xp.HasValue)
@@ -449,6 +449,7 @@ namespace Zonk.Table
     public sealed class HotSeatState : ITableState
     {
         private readonly IQuestService _quests;
+        private readonly UiKit _kit;
         private readonly HotSeatSettings _settings;
         private readonly GameConfig _config;
         private readonly ContentDatabase _content;
@@ -462,8 +463,9 @@ namespace Zonk.Table
 
         public HotSeatState(HotSeatSettings settings, GameConfig config, ContentDatabase content,
             IInventory inventory, OwnedContent owned, ParticipantFactory participants, MatchRunner runner,
-            MatchAftermath aftermath, IPlatformService platform, IUiService ui, IQuestService quests)
+            MatchAftermath aftermath, IPlatformService platform, IUiService ui, IQuestService quests, UiKit kit)
         {
+            _kit = kit;
             _quests = quests;
             _settings = settings;
             _config = config;
@@ -502,7 +504,13 @@ namespace Zonk.Table
                 var data = _settings.Data;
                 var players = new List<MatchParticipant>();
                 for (var i = 0; i < HotSeatSettings.PlayerCount; i++)
-                    players.Add(_participants.HotSeatPlayer(i, data.Players[i], data.SpecialDice));
+                {
+                    var player = _participants.HotSeatPlayer(i, data.Players[i], data.SpecialDice);
+                    // Имя по умолчанию не хранится: «Игрок N» на текущем языке.
+                    if (string.IsNullOrEmpty(player.Name))
+                        player.Name = _kit.T("hotseat.player", i + 1);
+                    players.Add(player);
+                }
 
                 // Одинаковые скины: второму игроку запасной, чтобы кости не путались.
                 if (players[0].DiceSkin == players[1].DiceSkin && _config.SecondPlayerFallbackSkin != null)
@@ -543,9 +551,10 @@ namespace Zonk.Table
                 });
 
                 var choice = await _aftermath.ShowAsync(outcome, players, mode != null ? mode.WinRewards : null,
-                    mode != null ? mode.InterstitialTrigger : null, true, ct);
+                    mode != null ? mode.InterstitialTrigger : null, true, ct, menuText: _kit.T("hotseat.settings"));
+                // «Настройки» — снова окно игры вдвоём (цель, кости, стаканы), из него «Назад» — в меню.
                 if (choice != ResultsChoice.Again)
-                    return TableStateIds.Menu;
+                    return TableStateIds.HotSeat;
             }
         }
     }

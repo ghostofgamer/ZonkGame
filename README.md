@@ -2644,3 +2644,13 @@ analytics.SetUserProperty("chapter", 3);   // свойство игрока: с�
 - Игра вдвоём: в начале хода плашка «Имя — Твой ход!» цветом игрока (`MatchFeelConfig.HotSeatTurnBurstHold`, 0 — выключить).
   Ключи `hotseat.yourTurn`, `hotseat.cup`.
 - Снимки: `-shotPlan hotseat` — партия вдвоём вместо кампании. Снимки: `Test/vdvoem_stakany.png`, `Test/vdvoem_tvoy_hod.png`, `Test/magazin_opisanie.png`.
+
+### 2026-11-09 (подпись плашки, настройки вдвоём после партии, памятка комбинаций, стрелки вкладок)
+
+- Плашка-взрыв: подпись белая заглавными до 60 (была золотая 34 и терялась), `Parts/ComicBurst`.
+- Игра вдвоём: в итогах вместо «В меню» — «Настройки» (`hotseat.settings`): снова окно игры вдвоём, из него «Назад» в меню.
+  У итогов новая необязательная подпись кнопки меню (`ResultsWindow.Setup(menuText)`, `MatchAftermath.ShowAsync(menuText)`).
+- Партия: книжка правил внизу слева (`MatchHudWindow._rulesButton`, событие `RulesRequested`) — памятка комбинаций,
+  партия стоит, пока открыты правила (`MatchRunner.RulesPauseAsync`).
+- Магазин: стрелки по краям ленты вкладок (`ShopWindow._tabsLeft/_tabsRight`): листают ленту, гаснут, когда некуда.
+- Всё применяет `Zonk/Setup/Apply Comic UI` или `Zonk/Setup/Upgrade Match HUD and Results`.

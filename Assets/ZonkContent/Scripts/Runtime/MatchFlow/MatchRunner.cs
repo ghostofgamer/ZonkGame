@@ -130,6 +130,12 @@ namespace Zonk.MatchFlow
                     PauseAsync(surrenderCts, outcome, VsAi(participants), surrenderAskCts.Token).Forget();
                 }
 
+                // Памятка комбинаций прямо из партии: партия стоит, пока открыты правила.
+                void OnRules()
+                {
+                    RulesPauseAsync(surrenderAskCts.Token).Forget();
+                }
+
                 // Свернули приложение или скрыли вкладку: партия ждёт. Во время рекламы время уже стоит, окно не нужно.
                 void OnFocusChanged(bool hasFocus)
                 {
@@ -139,6 +145,7 @@ namespace Zonk.MatchFlow
 
                 hud.PhraseChosen += OnPhraseChosen;
                 hud.PauseRequested += OnPause;
+                hud.RulesRequested += OnRules;
                 _tutorial.TipVisibleChanged += hud.SetHintHidden;
                 Application.focusChanged += OnFocusChanged;
                 _chat.Received += OnPhraseReceived;
@@ -196,6 +203,7 @@ namespace Zonk.MatchFlow
                     _tutorial.Hide();
                     hud.PhraseChosen -= OnPhraseChosen;
                     hud.PauseRequested -= OnPause;
+                    hud.RulesRequested -= OnRules;
                     _tutorial.TipVisibleChanged -= hud.SetHintHidden;
                     StopChooseTips();
                     Application.focusChanged -= OnFocusChanged;
@@ -607,6 +615,31 @@ namespace Zonk.MatchFlow
             outcome.Surrendered = choice == PauseChoice.Surrender;
             outcome.Abandoned = choice == PauseChoice.ExitToMenu;
             match.Cancel();
+        }
+
+        /// <summary>Правила (комбинации) поверх партии: время стоит, как в паузе. Вторая пауза поверх не открывается.</summary>
+        private async UniTaskVoid RulesPauseAsync(CancellationToken ct)
+        {
+            if (_paused)
+                return;
+
+            _paused = true;
+            _tutorial.Suspend(true);
+            var timeScale = Time.timeScale;
+            Time.timeScale = 0f;
+            try
+            {
+                await ShowRulesAsync(ct);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                Time.timeScale = timeScale;
+                _paused = false;
+                _tutorial.Suspend(false);
+            }
         }
 
         private async UniTask<PauseChoice> AskPauseChoiceAsync(bool vsAi, CancellationToken ct)
