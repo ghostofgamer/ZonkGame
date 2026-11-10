@@ -776,7 +776,8 @@ namespace Zonk.Editor.Setup
                 Corner(avatar, new Vector2(0f, 1f), new Vector2(84f, 84f), new Vector2(44f, MenuAvatarTop));
                 var level = root.Find("PlayerLevel") as RectTransform;
                 if (level != null)
-                    Corner(level, new Vector2(0f, 1f), new Vector2(448f, 64f), new Vector2(140f, -18f));
+                    // По центру аватарки по высоте: аватарка 84, плашка 64 — на 10 ниже её верха.
+                    Corner(level, new Vector2(0f, 1f), new Vector2(448f, 64f), new Vector2(140f, MenuAvatarTop - 10f));
                 return avatar.GetComponent<PlayerAvatarView>();
             });
         }

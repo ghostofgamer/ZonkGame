@@ -426,7 +426,8 @@ def level_badge():
     medal = r - edge
     drop = np.hypot(x - 66, y - 66) - (52 + 4.5 * np.cos(np.arctan2(y - 66, x - 66) * 14))
     ring = np.abs(r - 38) - 2.5
-    grey = np.where((((x - 61) + (y - 61)) > 34)[..., None] & (dots(x, y, 7, 1.9) > 0.5)[..., None],
+    # Растр только внутри ободка: на лучах точки выглядят как отбитый край.
+    grey = np.where(((((x - 61) + (y - 61)) > 34) & (r < 35))[..., None] & (dots(x, y, 7, 1.9) > 0.5)[..., None],
                     np.array([0.7, 0.7, 0.7]), np.array([1.0, 1.0, 1.0]))
     shine = np.abs(r - 45) - 2.5
     shine = np.where((a > -2.6) & (a < -1.9), shine, 1e3)
