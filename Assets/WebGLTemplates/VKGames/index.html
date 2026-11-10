@@ -31,6 +31,19 @@
         return params;
       })();
       console.log('[VK] launch: lang=' + window.vkLaunchParams.vk_language + ' platform=' + window.vkLaunchParams.vk_platform);
+
+      // Полная версия vk.com на компьютере открывает игру узким вертикальным фреймом, а игра только горизонтальная:
+      // просим окно 1000×600, ближе всего к 16:9 (VKWebAppResizeWindow: только веб; в настройках VK размер iframe от 630×600 до 1000×4050). Лучше — «Широкоформатный режим» в настройках приложения, тогда игра во всю вкладку.
+      // На телефоне и в m.vk.com окно и так во весь экран, там не вызывается.
+      if ((window.vkLaunchParams.vk_platform || '').indexOf('desktop_web') === 0 && typeof vkBridge !== 'undefined') {
+        window.vkInitPromise.then(function () {
+          return vkBridge.send('VKWebAppResizeWindow', { width: 1000, height: 600 });
+        }).then(function (size) {
+          console.log('[VK] window resized', size);
+        }).catch(function (e) {
+          console.warn('[VK] VKWebAppResizeWindow failed', e);
+        });
+      }
     </script>
     <style>
       html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: {{{ BACKGROUND_FILLED ? BACKGROUND : '#231F20' }}}; }

@@ -79,6 +79,9 @@ namespace Zonk.Configs
         [Tooltip("Цель партии: короткая, чтобы закончить за 2–3 хода")]
         public int TargetScore = 1500;
 
+        [Tooltip("Повод для межстраничной рекламы после обучения (IInterstitialService, частоту держит общий слой). Пусто = без рекламы")]
+        public string InterstitialTrigger = "tutorial_end";
+
         [Tooltip("Броски игрока по порядку. Когда кончатся — обычный ГСЧ")]
         public List<ScriptedRoll> PlayerRolls = new List<ScriptedRoll>
         {

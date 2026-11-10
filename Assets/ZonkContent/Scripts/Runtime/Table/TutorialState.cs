@@ -17,9 +17,12 @@ namespace Zonk.Table
         private readonly GameConfig _config;
         private readonly IUiService _ui;
         private readonly UiKit _kit;
+        private readonly Base.Services.Monetization.IInterstitialService _interstitials;
 
-        public TutorialState(ModeMatch match, TutorialDirector tutorial, GameConfig config, IUiService ui, UiKit kit)
+        public TutorialState(ModeMatch match, TutorialDirector tutorial, GameConfig config, IUiService ui, UiKit kit,
+            [Zenject.InjectOptional] Base.Services.Monetization.IInterstitialService interstitials = null)
         {
+            _interstitials = interstitials;
             _match = match;
             _tutorial = tutorial;
             _config = config;
@@ -57,6 +60,10 @@ namespace Zonk.Table
 
             _tutorial.CompleteFirstMatch();
             await ModeWindows.AskAsync(_ui, _kit.T("tutorial.doneTitle"), null, _kit.T("tutorial.doneBody"), _kit.T("tutorial.doneButton"), null, null, ct);
+
+            // Пауза после обучения, перед меню: реклама, если общий слой разрешит (не раньше FirstShowDelay от запуска).
+            if (_interstitials != null && !string.IsNullOrEmpty(tutorial.InterstitialTrigger))
+                await _interstitials.TryShowAsync(tutorial.InterstitialTrigger, ct);
             return TableStateIds.Menu;
         }
     }
