@@ -29,7 +29,7 @@ namespace Base.Platform.Installers
             Container.Bind<IPurchaseService>().To<Yandex.YandexPurchaseService>().AsSingle();
             Container.Bind<ICloudSaveService>().To<Yandex.YandexCloudSaveService>().AsSingle();
             Container.Bind<ILeaderboardService>().To<Yandex.YandexLeaderboardService>().AsSingle();
-            Container.Bind<IAnalyticsService>().To<StubAnalyticsService>().AsSingle(); // позже Яндекс Метрика
+            Container.Bind<IAnalyticsService>().To<Web.WebMetrikaAnalyticsService>().AsSingle().WithArguments(PlatformId.Yandex);
 #elif BASE_VKPLAY
             Container.Bind<IPlatformService>().To<VKPlay.VKPlayPlatformService>().AsSingle();
             Container.Bind<IAdsService>().To<VKPlay.VKPlayAdsService>().AsSingle();
@@ -50,7 +50,7 @@ namespace Base.Platform.Installers
             Container.Bind<IPurchaseService>().To<VKGames.VKGamesPurchaseService>().AsSingle();
             Container.Bind<ICloudSaveService>().To<VKGames.VKGamesCloudSaveService>().AsSingle();
             Container.Bind<ILeaderboardService>().To<VKGames.VKGamesLeaderboardService>().AsSingle();
-            Container.Bind<IAnalyticsService>().To<StubAnalyticsService>().AsSingle(); // позже Яндекс Метрика
+            Container.Bind<IAnalyticsService>().To<Web.WebMetrikaAnalyticsService>().AsSingle().WithArguments(PlatformId.VKGames);
 #endif
 
             // Язык интерфейса берётся из SDK площадки, см. PlatformInitializer.

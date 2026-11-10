@@ -284,7 +284,7 @@ Assets/
                             IPurchaseService     каталог, покупка, pending-покупки, consume
                             ICloudSaveService    один JSON-блоб на игрока
                             ILeaderboardService  submit, top, запись игрока
-                            IAnalyticsService    события и свойства игрока (RuStore — AppMetrica, остальные — заглушка)
+                            IAnalyticsService    события и свойства игрока (RuStore — AppMetrica, Яндекс и VK — Яндекс Метрика)
                             DeviceKind, DeviceKinds  тип устройства и запасное определение через Unity
                             PlatformId, PlatformDefines
       Stub/               Base.Platform.Stub.asmdef     заглушки: редактор и билды без SDK (PlayerPrefs, мгновенный успех)
@@ -308,6 +308,9 @@ Assets/
                             RuStoreAnalyticsService  события и свойства игрока в AppMetrica
                             RuStoreLinker.xml    защита сборок Яндекса от стриппинга, только в Android-сборке
         Plugins/Android/    .aar SDK RuStore, когда понадобятся (пока пусто)
+      Web/                Base.Platform.Web.asmdef      платформы WebGL+Editor, без define: общее для web-площадок
+                            WebMetrikaAnalyticsService  аналитика Яндекс Игр и VK через Яндекс Метрику
+        Plugins/            WebMetrika.jslib      вызовы ym(): события «параметрами визитов», свойства игрока
       Installers/         Base.Platform.Installers.asmdef
                             PlatformInstaller    единственное место выбора реализации по define
                             PlatformInitializer  IInitializable, запускает InitializeAsync площадки,
@@ -319,7 +322,7 @@ Assets/
                             PlatformBuildPreprocessor проверка перед любой сборкой, падает при несоответствии
                             BuildScript              меню Base/Build и CLI-точки входа, результат в Builds/<площадка>
                             VKGamesDeployer          меню Base/Deploy: выкладка Builds/VKGames на хостинг VK (dev)
-                            ProjectIdentity          имя компании, название, Android-пакет; выставляются при переключении и сборке
+                            ProjectIdentity          имя компании, название, Android-пакет, номер счётчика Метрики; выставляются при переключении и сборке
                             PlatformLinkXml          дополнительный link.xml только для сборки нужной платформы (Android: RuStoreLinker.xml)
                             ProjectContextCreator    меню Base/Setup/Create ProjectContext
       Texts/                LocalizationSheet, LocalizationSheetDownloader: меню Base/Localization/Download Sheets

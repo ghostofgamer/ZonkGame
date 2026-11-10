@@ -3,7 +3,7 @@ namespace Base.Platform
     /// <summary>
     /// Аналитика площадки: события и свойства игрока. Низкий уровень — игра пользуется Base.Services.Analytics.IAnalytics
     /// (события по «папкам»), а не этим интерфейсом напрямую.
-    /// RuStore (Android) — AppMetrica. Яндекс Игры и VK — пока нет (позже Яндекс Метрика через JS), вызовы ничего не делают.
+    /// RuStore (Android) — AppMetrica. Яндекс Игры и VK — Яндекс Метрика (Base.Platform.Web, WebMetrikaAnalyticsService).
     /// </summary>
     public interface IAnalyticsService
     {
