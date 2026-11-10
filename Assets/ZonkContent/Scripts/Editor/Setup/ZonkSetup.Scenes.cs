@@ -272,7 +272,8 @@ namespace Zonk.Editor.Setup
             var yaw = side > 0 ? 0f : 180f;
 
             cup = Anchor("Cup", root.transform, new Vector3(2.15f * side, 0f, -1.25f * side), cupSlot);
-            var rest = Empty("HandRest", root.transform, new Vector3(2.2f * side, 0.3f, -2.3f * side), new Vector3(0f, yaw - 20f, 0f));
+            // Рука в покое отодвинута от стакана: кончики пальцев не входят в широкие стаканы (друзы аметистового).
+            var rest = Empty("HandRest", root.transform, new Vector3(2.2f * side, 0.3f, -2.5f * side), new Vector3(0f, yaw - 20f, 0f));
             var kept = Empty("KeptArea", root.transform, new Vector3(0f, 0.02f, -1.45f * side), new Vector3(0f, yaw, 0f));
             var shake = Empty("ShakePoint", root.transform, new Vector3(0.8f * side, 1.0f, -0.55f * side), new Vector3(0f, yaw - 30f, 0f));
             var bubble = Empty("BubbleAnchor", root.transform, side > 0 ? new Vector3(0f, 0.7f, -1.9f) : new Vector3(0f, 2.7f, 2.6f));
@@ -402,7 +403,7 @@ namespace Zonk.Editor.Setup
                 Shot(shots, "shop_lamp", new Vector3(1.8f, 2.4f, -3.2f), new Vector3(0f, 3.4f, 0f), 45f),
                 Shot(shots, "shop_decor", new Vector3(-0.6f, 1.9f, -3.9f), new Vector3(-2.25f, 0.25f, -1.3f), 40f),
                 // Рука игрока в покое (HandRest юга): сбоку справа и сверху, рука и рукав над панелью магазина.
-                Shot(shots, "shop_hand", new Vector3(4.1f, 1.9f, -2.9f), new Vector3(2.1f, 0.05f, -2.45f), 40f),
+                Shot(shots, "shop_hand", new Vector3(4.1f, 1.9f, -3.1f), new Vector3(2.1f, 0.05f, -2.65f), 40f),
                 // Дополнительные места безделушек: тот же сдвиг камеры от вещи, что у основного места.
                 Shot(shots, "shop_decor_2", DecorSpots[1] + DecorShotOffset, DecorSpots[1] + DecorLookUp, 40f),
                 Shot(shots, "shop_decor_3", DecorSpots[2] + DecorShotOffset, DecorSpots[2] + DecorLookUp, 40f),

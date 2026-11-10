@@ -46,12 +46,14 @@ namespace Zonk.Table
         private readonly RewardGranter _granter;
         private readonly UiPalette _palette;
         private readonly List<RunPath> _paths = new List<RunPath>();
+        private readonly Zonk.Analytics.GameAnalytics _analytics;
 
         public EndlessRunState(EndlessRunProgress run, ModeMatch match, MatchAftermath aftermath, EnergyGate energy,
             IRewardService rewards, IUiService ui, UiKit kit, ILocalization localization, ParticipantFactory participants,
             PlayerStats stats, ContentDatabase content, TutorialDirector tutorial, Presentation.TableView table, RewardGranter granter,
-            GameConfig config)
+            GameConfig config, [Zenject.InjectOptional] Zonk.Analytics.GameAnalytics analytics = null)
         {
+            _analytics = analytics;
             _run = run;
             _match = match;
             _aftermath = aftermath;
@@ -93,6 +95,7 @@ namespace Zonk.Table
                     // Новый забег поверх незаконченного — только с подтверждением.
                     if (!await ConfirmWindow.AskAsync(_ui, T("run.abandonConfirm", _run.Floor), ct))
                         continue;
+                    _analytics?.RunEnded(true, _run.Floor - 1, _run.Best);
                     _run.EndRun();
                 }
 
@@ -103,6 +106,7 @@ namespace Zonk.Table
 
                     var me = _participants.LocalPlayer(T("campaign.you"), true);
                     _run.StartNew(me.Dice, SplitMixRandom.NewSeed());
+                    _analytics?.RunStarted();
                 }
 
                 await PlayRunAsync(ct);
@@ -175,6 +179,8 @@ namespace Zonk.Table
                 var players = result.Outcome.Match != null ? result.Outcome.Match.Players : null;
                 if (players != null && players.Count > 0)
                     _run.OnMatchPlayed(floor, players[0].ZonkSavesLeft);
+
+                _analytics?.RunFloor(floor.Floor, result.Won);
 
                 // Межстраничная реклама — на паузе после партии, раз в InterstitialEvery этажей (частоту держит общий слой).
                 var trigger = floor.Floor % Math.Max(1, _run.Config.InterstitialEvery) == 0 ? InterstitialTrigger : null;
@@ -554,6 +560,7 @@ namespace Zonk.Table
         private async UniTask EndRunAsync(CancellationToken ct)
         {
             var reached = _run.Floor - 1;
+            _analytics?.RunEnded(false, reached, _run.Best);
             _run.EndRun();
             _stats.SubmitAsync(CancellationToken.None).Forget();
             await Toast.ShowAsync(_kit, _table.UiRoot, T("run.over", reached, _run.Best), UiColors.Gold, 1.6f, ct);

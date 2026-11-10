@@ -43,5 +43,11 @@ namespace Base.Services.Monetization
         /// чтобы не встраивать их в каждое место, где игра просит награду.
         /// </summary>
         event Action<string, RewardOutcome> Completed;
+
+        /// <summary>Реклама за награду пошла на показ (место). Не вызывается, когда награда выдана без рекламы (no_ads).</summary>
+        event Action<string> AdStarted;
+
+        /// <summary>Показ рекламы за награду завершён: место и ответ площадки (досмотрел, закрыл, нет рекламы, ошибка).</summary>
+        event Action<string, Base.Platform.RewardedAdResult> AdFinished;
     }
 }

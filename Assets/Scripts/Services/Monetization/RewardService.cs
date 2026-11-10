@@ -21,6 +21,8 @@ namespace Base.Services.Monetization
         }
 
         public event Action<string, RewardOutcome> Completed;
+        public event Action<string> AdStarted;
+        public event Action<string, RewardedAdResult> AdFinished;
 
         public bool CanOffer => !_showing && (IsFree || _ads.IsRewardedAvailable || _rules.FreeWhenAdsUnavailable);
 
@@ -39,12 +41,15 @@ namespace Base.Services.Monetization
             RewardedAdResult result;
             try
             {
+                AdStarted?.Invoke(placement);
                 result = await _ads.ShowRewardedAsync(placement, cancellationToken);
             }
             finally
             {
                 _showing = false;
             }
+
+            AdFinished?.Invoke(placement, result);
 
             switch (result)
             {

@@ -35,11 +35,14 @@ namespace Zonk.Table
         private readonly TutorialDirector _tutorial;
         private readonly Presentation.TableView _table;
         private readonly ITalents _talents;
+        private readonly Zonk.Analytics.GameAnalytics _analytics;
 
         public TowerState(TowerProgress tower, ModeMatch match, MatchAftermath aftermath, EnergyGate energy, IRewardService rewards,
             IUiService ui, UiKit kit, ILocalization localization, PlayerStats stats, TutorialDirector tutorial,
-            Presentation.TableView table, [Zenject.InjectOptional] ITalents talents)
+            Presentation.TableView table, [Zenject.InjectOptional] ITalents talents,
+            [Zenject.InjectOptional] Zonk.Analytics.GameAnalytics analytics = null)
         {
+            _analytics = analytics;
             _talents = talents;
             _tower = tower;
             _match = match;
@@ -146,9 +149,12 @@ namespace Zonk.Table
                     SharedRules = rules,
                 }, ct);
 
+                _analytics?.TowerFloor(index + 1, result.Won);
                 if (result.Won)
                 {
                     var win = _tower.OnWin();
+                    if (win.TowerCompleted)
+                        _analytics?.TowerCompleted();
                     _stats.SubmitAsync(CancellationToken.None).Forget();
                     var notes = new List<string>();
                     if (win.CheckpointReached)
@@ -172,6 +178,7 @@ namespace Zonk.Table
                     {
                         if (!await TryReviveAsync(ct))
                         {
+                            _analytics?.TowerAttemptOver(index + 1);
                             _tower.EndAttempt();
                             await Toast.ShowAsync(_kit, _table.UiRoot, T("tower.attemptOver", _tower.Checkpoint + 1), UiColors.Gold,
                                 1.6f, ct);

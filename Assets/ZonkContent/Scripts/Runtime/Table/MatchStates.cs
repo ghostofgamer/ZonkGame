@@ -584,12 +584,14 @@ namespace Zonk.Table
         private readonly EnergyGate _energy;
         private readonly ITalents _talents;
         private readonly IUiService _ui;
+        private readonly Zonk.Analytics.GameAnalytics _analytics;
 
         public CampaignState(UiKit kit, TableView table, ICampaignProgress progress, IWallet wallet, GameConfig config,
             ILoadout loadout, OwnedContent owned, ModeMatch match, MatchAftermath aftermath, StageDresser dresser,
             IUiService ui, RewardGranter granter, PlayerStats stats, EnergyGate energy,
-            [Zenject.InjectOptional] ITalents talents)
+            [Zenject.InjectOptional] ITalents talents, [Zenject.InjectOptional] Zonk.Analytics.GameAnalytics analytics = null)
         {
+            _analytics = analytics;
             _talents = talents;
             _energy = energy;
             _stats = stats;
@@ -701,6 +703,19 @@ namespace Zonk.Table
             var me = players[0];
             var won = result.Won;
             var firstWin = won && _progress.MarkBeaten(opponent);
+            // Воронка кампании: сдача тоже попытка (игрок дошёл до соперника и не справился).
+            if (_analytics != null)
+            {
+                var chapterIndex = -1;
+                for (var i = 0; i < _progress.Chapters.Count; i++)
+                {
+                    if (_progress.Chapters[i] == chapter)
+                        chapterIndex = i;
+                }
+
+                _analytics.CampaignMatch(chapterIndex + 1, chapter != null ? chapter.Opponents.IndexOf(opponent) + 1 : 0,
+                    opponent.Id, won, firstWin);
+            }
             var rewards = new List<Reward>();
             if (won)
             {

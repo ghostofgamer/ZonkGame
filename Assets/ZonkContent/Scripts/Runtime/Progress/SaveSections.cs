@@ -237,11 +237,21 @@ namespace Zonk.Progress
         public int FreeRevivesUsed;
     }
 
-    /// <summary>Для аналитики: сколько раз запускали игру (первый запуск — новый игрок).</summary>
+    /// <summary>Для аналитики: сколько раз запускали игру (первый запуск — новый игрок), попытки кампании.</summary>
     [Serializable]
     public sealed class AnalyticsSave
     {
         public int Launches;
+
+        /// <summary>Партии с соперником кампании до первой победы (ID соперника → число партий). Для воронки кампании.</summary>
+        public List<AnalyticsCount> CampaignAttempts = new List<AnalyticsCount>();
+    }
+
+    [Serializable]
+    public sealed class AnalyticsCount
+    {
+        public string Id;
+        public int Count;
     }
 
     [Serializable]
