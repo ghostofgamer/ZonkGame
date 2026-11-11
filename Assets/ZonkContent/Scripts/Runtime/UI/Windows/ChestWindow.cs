@@ -105,7 +105,8 @@ namespace Zonk.UI.Windows
                 SetPrize(null, Color.clear);
                 _result.text = string.Empty;
 
-                // Тряска: сундук качается всё сильнее, потом замирает.
+                // Тряска: сундук качается всё сильнее, потом замирает. Звук записан под 0.8 с (_shakeDuration по умолчанию).
+                Sound?.Play(Zonk.Presentation.Sfx.ChestShake, 1f, 0f);
                 var rect = _chest.rectTransform;
                 await DOTween.To(() => 0f, t => rect.localEulerAngles = new Vector3(0f, 0f, Mathf.Sin(t * 40f) * _shakeAngle * t), 1f,
                     _shakeDuration).SetEase(Ease.Linear).AwaitAsync(ct);

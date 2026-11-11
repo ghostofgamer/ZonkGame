@@ -17,9 +17,12 @@ TITLES = {"click": "Щелчок кнопки", "tab": "Вкладка", "open":
           "win": "Победа", "lose": "Поражение",
           "rattle": "Тряска в стакане (автоброс)", "cuphit": "Стук костей о стакан (трясёшь сам) — набор ударов",
           "tablehit": "Удар кости о стол — набор ударов", "keep": "Отложить кость",
-          "slam": "Соперник бьёт кулаком по столу", "whoosh": "Взмах (бросок, смена мест)"}
+          "slam": "Соперник бьёт кулаком по столу", "whoosh": "Взмах (бросок, смена мест)",
+          "thunder": "Гром (грозовая локация)", "chestshake": "Тряска сундука (0.8 с, до открытия)",
+          "chestopen": "Открытие сундука — новые (защёлка, скрип, крышка, монеты)"}
+TITLES["chest"] = "Открытие сундука — старые (сейчас в игре C)"
 # Сначала новый шаг: принятое раньше — ниже.
-ORDER = ["rattle", "cuphit", "tablehit", "keep", "slam", "whoosh", "zonk", "bank", "hot", "win", "lose", "levelup", "badge", "chest", "unlock", "click", "tab", "open", "coin"]
+ORDER = ["thunder", "chestshake", "chestopen","rattle", "cuphit", "tablehit", "keep", "slam", "whoosh", "zonk", "bank", "hot", "win", "lose", "levelup", "badge", "chest", "unlock", "click", "tab", "open", "coin"]
 
 rows = []
 for event in sorted(os.listdir(TRIAL), key=lambda e: ORDER.index(e) if e in ORDER else 99):

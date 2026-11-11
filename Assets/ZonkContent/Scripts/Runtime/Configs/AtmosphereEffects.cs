@@ -114,6 +114,12 @@ namespace Zonk.Configs
         [Tooltip("Задержка грома после вспышки, секунды (от и до)")]
         public Vector2 ThunderDelay = new Vector2(0.4f, 1.6f);
 
+        [Tooltip("Громкость грома: молния далеко (долгая задержка) — близко (короткая)")]
+        public Vector2 ThunderVolume = new Vector2(0.45f, 1f);
+
+        [Tooltip("Высота грома: далеко ниже и глуше — близко как в записи")]
+        public Vector2 ThunderPitch = new Vector2(0.85f, 1f);
+
         public override async UniTask RunAsync(AtmosphereContext context, CancellationToken ct)
         {
             if (context.Flash == null)
@@ -136,10 +142,15 @@ namespace Zonk.Configs
                 if (context.Sound == null)
                     continue;
 
-                if (await UniTask.Delay(TimeSpan.FromSeconds(Random.Range(ThunderDelay.x, ThunderDelay.y)), cancellationToken: ct)
-                        .SuppressCancellationThrow())
+                // Задержка — расстояние до молнии: близко — гром сразу, громкий; далеко — позже, тише и ниже.
+                var delay = Random.Range(ThunderDelay.x, ThunderDelay.y);
+                if (await UniTask.Delay(TimeSpan.FromSeconds(delay), cancellationToken: ct).SuppressCancellationThrow())
                     return;
-                context.Sound.Play(Sfx.Thunder, 0.8f);
+                var near = 1f - Mathf.InverseLerp(ThunderDelay.x, ThunderDelay.y, delay);
+                // Ассеты, созданные до этих полей, могут прочитать нули: тогда значения по умолчанию.
+                var volume = ThunderVolume == Vector2.zero ? new Vector2(0.45f, 1f) : ThunderVolume;
+                var pitch = ThunderPitch == Vector2.zero ? new Vector2(0.85f, 1f) : ThunderPitch;
+                context.Sound.Play(Sfx.Thunder, Mathf.Lerp(volume.x, volume.y, near), 0.04f, Mathf.Lerp(pitch.x, pitch.y, near));
             }
         }
     }

@@ -29,6 +29,7 @@ namespace Zonk.Presentation
         ChestOpen,
         ItemUnlocked,
         CupHit,
+        ChestShake,
     }
 
     /// <summary>
@@ -68,7 +69,8 @@ namespace Zonk.Presentation
         }
 #endif
 
-        public void Play(Sfx sound, float volume = 1f, float pitchJitter = 0.08f)
+        /// <param name="pitch">Высота относительно записи (гром вдали — ниже); сверху добавляется случайный сдвиг pitchJitter.</param>
+        public void Play(Sfx sound, float volume = 1f, float pitchJitter = 0.08f, float pitch = 1f)
         {
             if (_source == null || (_settings != null && !_settings.Sound))
                 return;
@@ -88,7 +90,7 @@ namespace Zonk.Presentation
                 return;
 
             _lastPlayed[sound] = now;
-            _source.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
+            _source.pitch = pitch * (1f + Random.Range(-pitchJitter, pitchJitter));
             _source.PlayOneShot(clip, volume);
         }
 
@@ -157,6 +159,7 @@ namespace Zonk.Presentation
                 case Sfx.ChestOpen: return Chord("chest", 0.8f, new[] { 392f, 523f, 659f, 1046f }, 0.3f);
                 case Sfx.ItemUnlocked: return Chord("unlock", 0.5f, new[] { 1046f, 1318f, 1568f }, 0.3f);
                 case Sfx.CupHit: return Noise("cuphit", 0.05f, 0.4f, 110f, 1);
+                case Sfx.ChestShake: return Noise("chestshake", 0.8f, 0.3f, 6f, 10);
                 default: return null;
             }
         }

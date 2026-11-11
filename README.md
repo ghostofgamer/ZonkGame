@@ -2799,3 +2799,9 @@ analytics.SetUserProperty("chapter", 3);   // свойство игрока: с�
 - Удар о стол — громкость по скорости падения кости (как пыль). Числа — `MatchFeelConfig`: `TableHitVolume`, `TableHitFullSpeed`, `CupHitVolume`, `RattleBedVolume`.
 - Пак Kenney Casino Audio (CC0): нужные звуки в WAV — `Tools/Audio/Packs/KenneyCasino` (вне Assets). `zonk_sfx.py` вырезает из записей отдельные удары (наборы `Trial/cuphit`, `Trial/tablehit`, удары по одному — `parts`).
 - Выбор автора: стук о стакан — удары из тряски, приглушённые (8 вразнобой, `dice_cuphit_*`), удар о стол — удары нескольких костей (5, `dice_table_*`), отложить — мягкий удар кости (`dice_keep`), кулак соперника — синтез «деревянный бум» (`match_slam`), взмах — Kenney card-slide-5 (`dice_whoosh`). Синтезом-заглушкой остался только гром.
+
+### 2026-11-11 (звуки: сундук)
+
+- Сундук: новый `Sfx.ChestShake` (тряска 0.8 с: удары по доске, всё громче, монеты внутри; `ChestWindow`) и новое открытие (защёлка, скрип, тяжёлая крышка, блеск Bell Star) — тот же файл `reward_chest`, ссылка в конфиге не меняется. Записи — Kenney RPG Audio и Impact Sounds (CC0, `Tools/Audio/Packs/KenneyRpg`, `KenneyImpact`).
+- Синтез грома и сундука автору не подошёл («гром слишком электрический») — гром ждёт записи из Asset Store.
+- Гром: запись 3 из Thunder Sound Set Vol 1 (Asset Store, `Assets/ThunderSoundSetVol1`), 6 с с долгим затуханием (`weather_thunder`). Задержка грома после вспышки — расстояние до молнии: близко — громко и как в записи, далеко — тише и ниже (`LightningEffect.ThunderVolume`, `ThunderPitch`; нули у старых ассетов — значения по умолчанию). `SoundPlayer.Play` получил параметр `pitch`. Синтезом-заглушкой больше не звучит ничего.

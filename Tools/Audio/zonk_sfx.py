@@ -667,6 +667,235 @@ def save_dice():
         save(name, x)
 
 
+# ---------- шаг 6: гром (синтез) и сундук (тряска + открытие) ----------
+
+def brown(duration, seed):
+    """«Коричневый» шум: сильный низ, как гул."""
+    w = np.random.default_rng(seed).normal(0, 1, int(RATE * duration))
+    x = np.cumsum(w)
+    x -= lowpass(x, 8)          # убрать уход в сторону (очень медленную составляющую)
+    return x / (np.abs(x).max() + 1e-9)
+
+
+def bursts(duration, times, decays, gains, attack=0.02):
+    """Огибающая раскатов: сумма всплесков (время, спад, сила)."""
+    t = t_axis(duration)
+    env = np.zeros_like(t)
+    for start, decay, gain in zip(times, decays, gains):
+        u = t - start
+        env += np.where(u >= 0, gain * np.clip(u / attack, 0, 1) * np.exp(-np.maximum(u, 0) * decay), 0)
+    return env
+
+
+def crack(duration, seed):
+    """Треск молнии: россыпь резких щелчков в первые доли секунды, яркий верх."""
+    rng = np.random.default_rng(seed)
+    x = np.zeros(int(RATE * duration))
+    for _ in range(60):
+        pos = int(RATE * rng.exponential(0.05))
+        if pos < len(x) - 200:
+            x[pos:pos + 200] += rng.normal(0, 1, 200) * np.exp(-np.arange(200) / 25) * rng.uniform(0.3, 1)
+    return highpass(x, 900)
+
+
+def thunder(duration, rolls, crack_gain, cutoff, seed):
+    rumble = lowpass(brown(duration, seed), cutoff) * 0.7 + lowpass(noise(duration, seed + 1), cutoff * 2.5) * 0.3
+    times, decays, gains = zip(*rolls)
+    out = rumble * bursts(duration, times, decays, gains)
+    if crack_gain > 0:
+        out = place(duration, (0, out / (np.abs(out).max() + 1e-9), 1.0), (0, crack(0.6, seed + 2), crack_gain))
+    fade = int(RATE * 0.6)
+    out[-fade:] *= np.linspace(1, 0, fade) ** 2
+    return out
+
+
+def thunder_near():
+    """Близкий удар: резкий треск и сразу тяжёлый раскат."""
+    return finish(thunder(3.5, [(0.0, 2.2, 1.0), (0.35, 1.6, 0.7), (1.1, 1.4, 0.45)], 0.5, 180, 200), -2)
+
+
+def thunder_far():
+    """Далёкий раскат: без треска, мягкий нарастающий гул."""
+    return finish(thunder(4.0, [(0.2, 1.3, 0.7), (0.8, 1.0, 1.0), (1.8, 1.2, 0.6)], 0.0, 120, 210), -4)
+
+
+def thunder_rolling():
+    """Долгий перекат: несколько волн гула одна за другой."""
+    return finish(thunder(5.0, [(0.0, 1.8, 0.8), (0.6, 1.5, 1.0), (1.4, 1.3, 0.8), (2.3, 1.2, 0.6), (3.2, 1.2, 0.4)],
+                          0.25, 150, 220), -3)
+
+
+def thunder_double():
+    """Двойной удар: треск, раскат, ещё треск потише."""
+    first = thunder(2.0, [(0.0, 2.5, 1.0), (0.3, 1.8, 0.6)], 0.5, 170, 230)
+    second = thunder(3.0, [(0.0, 1.8, 0.7), (0.5, 1.3, 0.5)], 0.3, 150, 240)
+    return finish(place(4.0, (0, first, 1.0), (0.9, second, 0.7)), -2)
+
+
+def wood_knock(seed, base=420):
+    """Стук деревянного ящика: короткий низкий удар корпуса."""
+    rng = np.random.default_rng(seed)
+    f = base * rng.uniform(0.9, 1.1)
+    return modal(0.12, [(f, 1.0, 45), (f * 2.3, 0.5, 70), (f * 4.1, 0.2, 110)], seed)
+
+
+def chest_shake(jingle=True, rattle=False):
+    """Тряска сундука 0.8 с: стук на каждом качании, всё громче; внутри звенят монеты (или гремят кости)."""
+    parts = []
+    swings = 13
+    for i in range(swings):
+        t = 0.8 * (i + 0.5) / swings
+        g = 0.25 + 0.75 * (i / (swings - 1))
+        parts.append((t, wood_knock(300 + i), g))
+        if jingle and i % 2 == 0:
+            parts.append((t + 0.01, bell(np.random.default_rng(400 + i).uniform(2400, 3600), 0.15, 25, 400 + i), 0.25 * g))
+    if rattle:
+        r = muffle(kenney("dice-shake-3"), 3000)[: int(RATE * 0.85)]
+        r = r * np.linspace(0.2, 1.0, len(r))
+        parts.append((0, r, 0.6))
+    return finish(place(1.0, *parts), -5)
+
+
+def creak(duration=0.35, seed=500):
+    """Скрип крышки: частые «прилипания» (трение), частота растёт, через резонанс дерева."""
+    rng = np.random.default_rng(seed)
+    x = np.zeros(int(RATE * duration))
+    t, pos = 0.0, 0
+    while pos < len(x) - 50:
+        rate = 35 + 70 * (t / duration)
+        x[pos] += rng.uniform(0.6, 1.0)
+        t += 1.0 / rate * rng.uniform(0.85, 1.15)
+        pos = int(t * RATE)
+    y = biquad_bandpass(x, 700, 6) + 0.6 * biquad_bandpass(x, 1500, 8)
+    return y * np.sin(np.pi * np.clip(t_axis(duration) / duration, 0, 1)) ** 0.5
+
+
+def lid_thud(seed=510):
+    return modal(0.25, [(140, 1.0, 22), (310, 0.5, 35), (650, 0.2, 60)], seed)
+
+
+def sparkle(seed, count=10, spread=0.5):
+    rng = np.random.default_rng(seed)
+    return place(spread + 0.4, *[(rng.uniform(0, spread), bell(rng.uniform(2500, 4500), 0.35, 12, seed + i), 0.3)
+                                  for i in range(count)])
+
+
+def chest_open_a():
+    """Крышка скрипнула, откинулась (глухой стук), и блеск сокровища."""
+    return finish(place(1.4, (0, creak(), 0.6), (0.3, lid_thud(), 0.9), (0.35, sparkle(520), 0.8),
+                        (0.4, marimba(784, 0.8, 5), 0.5), (0.45, marimba(1046.5, 0.8, 5), 0.5)), -4)
+
+
+def chest_open_pack(name, max_s, thud=True):
+    """Стук крышки и звук пака поверх."""
+    x = prepare(HINTS.format(name), -4, max_s)
+    parts = [(0.08 if thud else 0, x, 1.0)]
+    if thud:
+        parts.insert(0, (0, lid_thud(530), 0.7))
+    return finish(place(max_s + 0.2, *parts), -4)
+
+
+# 11.11: синтез грома («слишком электрический») и сундука автору не подошёл — функции выше остаются для истории,
+# в Trial не пишутся. Сундук — из записей Kenney RPG Audio и Impact Sounds (CC0, Tools/Audio/Packs).
+
+KENNEY_RPG = os.path.join(ROOT, "Tools", "Audio", "Packs", "KenneyRpg")
+KENNEY_IMPACT = os.path.join(ROOT, "Tools", "Audio", "Packs", "KenneyImpact")
+
+
+def pack(folder, name):
+    x, rate = read_wav(os.path.join(folder, name + ".wav"))
+    return resample(x, rate)
+
+
+def trim(x, max_s, fade_s=0.15):
+    if len(x) <= int(RATE * max_s):
+        return x
+    x = x[: int(RATE * max_s)].copy()
+    f = int(RATE * fade_s)
+    x[-f:] *= np.linspace(1, 0, f) ** 2
+    return x
+
+
+def box_shake(knocks, coins, count, seed):
+    """Тряска сундука 0.8 с: удары по дереву вразнобой, всё громче; монеты внутри звенят на сильных ударах."""
+    rng = np.random.default_rng(seed)
+    parts = []
+    for i in range(count):
+        t = 0.8 * (i + 0.5) / count + rng.uniform(-0.01, 0.01)
+        g = 0.3 + 0.7 * (i / (count - 1)) ** 1.3
+        parts.append((t, knocks[i % len(knocks)], g))
+        if coins is not None and i >= count // 3 and i % 2 == 1:
+            start = int(rng.uniform(0, max(1, len(coins) - RATE * 0.15)))
+            bit = coins[start:start + int(RATE * 0.15)].copy()
+            bit *= np.linspace(1, 0, len(bit))
+            parts.append((t + 0.015, bit, 0.5 * g))
+    return finish(place(1.05, *parts), -5)
+
+
+def chest_scene(parts, peak=-4):
+    """Открытие: части по времени (время, сигнал, громкость)."""
+    end = max(start + len(sig) / RATE for start, sig, _ in parts) + 0.05
+    return finish(place(end, *parts), peak)
+
+
+THUNDER = "ThunderSoundSetVol1/Wav/Thunder_TpopAudio_{:03d}.wav"
+
+
+def thunder_take(n, max_s=6.0, fade_s=1.4):
+    """Запись грома (Thunder Sound Set Vol 1): до max_s секунд, долгий плавный хвост."""
+    x, rate = read_wav(os.path.join(PACKS, THUNDER.format(n)))
+    x = resample(x, rate)
+    level = np.abs(x)
+    start = np.nonzero(level > level.max() * 0.01)[0]
+    x = x[max(0, start[0] - int(RATE * 0.01)):] if len(start) else x
+    if len(x) > int(RATE * max_s):
+        x = x[: int(RATE * max_s)].copy()
+        f = int(RATE * fade_s)
+        x[-f:] *= np.linspace(1, 0, f) ** 2
+    return finish(x, -3, fade_ms=50)
+
+
+def step6_sounds():
+    wood = [pack(KENNEY_IMPACT, f"impactWood_light_{i:03d}") for i in range(5)]
+    plank = [pack(KENNEY_IMPACT, f"impactPlank_medium_{i:03d}") for i in range(5)]
+    coins = pack(KENNEY_RPG, "handleCoins")
+    latch = pack(KENNEY_RPG, "metalLatch")
+    click = pack(KENNEY_RPG, "metalClick")
+    creak1, creak2, creak3 = (pack(KENNEY_RPG, f"creak{i}") for i in (1, 2, 3))
+    lid = pack(KENNEY_RPG, "bookClose")
+    heavy_lid = pack(KENNEY_RPG, "doorClose_4")
+    door = trim(pack(KENNEY_RPG, "doorOpen_1"), 0.9)
+    coins2 = pack(KENNEY_RPG, "handleCoins2")
+    star = prepare(HINTS.format("Brightest Star 3"), -4, 1.3)
+    bell_star = prepare(HINTS.format("Bell Star 2"), -4, 1.1)
+    return {
+        "thunder/thunder_A_rec1": thunder_take(1),
+        "thunder/thunder_B_rec2": thunder_take(2),
+        "thunder/thunder_C_rec3": thunder_take(3),
+        "thunder/thunder_D_rec4": thunder_take(4),
+        "thunder/thunder_E_rec5": thunder_take(5),
+        "thunder/thunder_F_rec6": thunder_take(6),
+        "chestshake/chestshake_A_wood_coins": box_shake(wood, coins, 9, 600),
+        "chestshake/chestshake_B_plank_coins": box_shake(plank, coins, 9, 601),
+        "chestshake/chestshake_C_wood": box_shake(wood, None, 9, 602),
+        # Защёлка, скрип, крышка откинулась, монеты.
+        "chestopen/chestopen_A_latch_creak_coins": chest_scene([
+            (0, latch, 0.4), (0.1, creak3, 0.7), (0.32, lid, 0.6), (0.36, coins, 0.8)]),
+        # Защёлка, долгий скрип, тяжёлая крышка, блеск (Bell Star).
+        "chestopen/chestopen_B_latch_creak_heavy_star": chest_scene([
+            (0, latch, 0.4), (0.08, trim(creak1, 0.45), 0.7), (0.5, heavy_lid, 0.5), (0.52, bell_star, 0.7)]),
+        # Щелчок, скрип, монеты сыплются.
+        "chestopen/chestopen_C_click_creak_coins": chest_scene([
+            (0, click, 0.5), (0.12, trim(creak2, 0.5), 0.6), (0.5, coins, 0.8), (0.62, coins2, 0.6)]),
+        # Защёлка и скрип двери (крышка тяжёлая), потом монеты.
+        "chestopen/chestopen_D_latch_door_coins": chest_scene([
+            (0, latch, 0.4), (0.08, door, 0.7), (0.7, coins, 0.7)]),
+        # Защёлка, короткий скрип, крышка, и волшебное «сокровище» (Brightest Star).
+        "chestopen/chestopen_E_latch_creak_magic": chest_scene([
+            (0, latch, 0.4), (0.1, creak3, 0.6), (0.32, lid, 0.5), (0.34, star, 0.8)]),
+    }
+
+
 # ---------- выбор автора: из Trial в игру ----------
 # Пробный вариант -> файл в Art/Audio/Sfx (на него ссылается SoundConfig, генератор Zonk/Setup/Sounds).
 FINAL_DIR = os.path.join(ROOT, "Assets", "ZonkContent", "Art", "Audio", "Sfx")
@@ -677,7 +906,9 @@ FINAL = {
     "tab/tab_B2_page_soft": "ui_tab",              # 11.11: мягкий глухой шелест
     "levelup/levelup_B_hints_magicscore5": "reward_levelup",   # 11.11
     "badge/badge_C_hints_shimmery": "reward_badge",            # 11.11
-    "chest/chest_C_hints_ascending": "reward_chest",           # 11.11: «более-менее», можно заменить
+    "chestopen/chestopen_B_latch_creak_heavy_star": "reward_chest",   # 11.11: защёлка, скрип, крышка, блеск (было Ascending Mystery)
+    "chestshake/chestshake_B_plank_coins": "reward_chest_shake",      # 11.11: доска и монеты, 0.8 с
+    "thunder/thunder_C_rec3": "weather_thunder",                      # 11.11: Thunder Sound Set Vol 1, запись 3
     "unlock/unlock_D_hints_retrostar": "reward_unlock",        # 11.11
     "zonk/zonk_C_casual_25": "match_zonk",                     # 11.11
     "bank/bank_B_hints_scorepoint": "match_bank",              # 11.11
@@ -716,4 +947,6 @@ if __name__ == "__main__":
     for name, pick in PICKS.items():
         save(name, prepare(*pick))
     save_dice()
+    for name, x in step6_sounds().items():
+        save(name, x)
     copy_final()

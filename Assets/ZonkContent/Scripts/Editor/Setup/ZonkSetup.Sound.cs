@@ -24,7 +24,9 @@ namespace Zonk.Editor.Setup
             (Sfx.Tab, new[] { "ui_tab" }, 0.8f),                                     // 11.11: вкладка B2 (шелест)
             (Sfx.LevelUp, new[] { "reward_levelup" }, 0.9f),                         // 11.11: Magic Score 5
             (Sfx.Badge, new[] { "reward_badge" }, 0.9f),                             // 11.11: Shimmery Reward 5
-            (Sfx.ChestOpen, new[] { "reward_chest" }, 0.9f),                         // 11.11: Ascending Mystery 1 (временно)
+            (Sfx.ChestOpen, new[] { "reward_chest" }, 0.9f),                         // 11.11: Kenney: защёлка, скрип, крышка + Bell Star
+            (Sfx.ChestShake, new[] { "reward_chest_shake" }, 0.9f),                  // 11.11: Kenney Impact: доска и монеты
+            (Sfx.Thunder, new[] { "weather_thunder" }, 1f),                          // 11.11: Thunder Sound Set Vol 1, запись 3
             (Sfx.ItemUnlocked, new[] { "reward_unlock" }, 0.9f),                     // 11.11: Retro Star 2
             (Sfx.Zonk, new[] { "match_zonk" }, 1f),                                  // 11.11: Casual Game Sounds 25
             (Sfx.Bank, new[] { "match_bank" }, 0.9f),                                // 11.11: Score Point 2
