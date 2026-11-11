@@ -282,7 +282,11 @@ namespace Zonk.UI.Windows
         {
             var text = RewardNames.Granted(granted, T);
             if (!string.IsNullOrEmpty(text))
+            {
+                // В окне сезона кошелька нет: звук награды здесь.
+                Sound?.Play(Zonk.Presentation.Sfx.Coin);
                 Toast.ShowAsync(_kit, transform, text, _palette.Gold, 1f, this.GetCancellationTokenOnDestroy()).Forget();
+            }
         }
 
         private Sprite IconOf(List<Reward> rewards)

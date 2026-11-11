@@ -154,6 +154,10 @@ namespace Zonk.Configs
         [Tooltip("Ощущение партии: всплывающие очки, накрутка счёта, замедление, искры, пыль, вибрация")]
         public MatchFeelConfig Feel;
 
+        [Header("Звук")]
+        [Tooltip("Звуки событий: клипы и громкость. Без строки событие звучит синтезом-заглушкой")]
+        public SoundConfig Sound;
+
         [Header("Анимация")]
         public float SettleDuration = 0.35f;
         public float KeepDuration = 0.3f;

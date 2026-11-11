@@ -99,7 +99,8 @@ namespace Zonk.Table
             if (granted.Count == 0)
                 return;
 
-            _table.Sound.Play(Sfx.Coin);
+            // Вещи за пропущенные уровни; монеты среди наград звучат ещё и у кошелька меню.
+            _table.Sound.Play(Sfx.ItemUnlocked, 1f, 0f);
             Toast.ShowAsync(_kit, _table.UiRoot, _kit.T("level.catchUp") + "\n" + RewardNames.Granted(granted, _kit.T), UiColors.Gold, 2f, ct)
                 .Forget();
         }
@@ -153,8 +154,8 @@ namespace Zonk.Table
             try
             {
                 choice = await menu.WaitChoiceAsync(ct);
+                // Щелчок кнопки звучит сам (UiPress).
                 _focus.Item = choice == MainMenuChoice.Offer ? menu.Offer : null;
-                _table.Sound.Play(Sfx.Click);
             }
             finally
             {

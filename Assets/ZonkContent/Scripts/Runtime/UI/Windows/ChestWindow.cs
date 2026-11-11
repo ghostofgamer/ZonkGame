@@ -116,6 +116,7 @@ namespace Zonk.UI.Windows
                     return;
 
                 ShowPrize(opening.Value);
+                Sound?.Play(Zonk.Presentation.Sfx.ChestOpen, 1f, 0f);
                 var scale = _prize.rectTransform;
                 await DOTween.To(() => 0f, t => scale.localScale = Vector3.one * t, 1f, _revealDuration).SetEase(Ease.OutBack).AwaitAsync(ct);
             }

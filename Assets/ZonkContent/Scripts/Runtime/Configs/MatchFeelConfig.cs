@@ -85,6 +85,19 @@ namespace Zonk.Configs
         [Tooltip("При такой скорости падения удар считается самым сильным, м/с")]
         public float DustFullSpeed = 4f;
 
+        [Header("Стук костей: громкость по силе")]
+        [Tooltip("Удар о стол: громкость от слабого (кость докатилась) до сильного удара")]
+        public Vector2 TableHitVolume = new Vector2(0.15f, 0.9f);
+
+        [Tooltip("Скорость падения, при которой удар о стол самый громкий, м/с")]
+        public float TableHitFullSpeed = 4f;
+
+        [Tooltip("Стук о стакан при автотряске: громкость от края тряски (затухание) до середины")]
+        public Vector2 CupHitVolume = new Vector2(0.25f, 0.8f);
+
+        [Tooltip("Запись тряски под стуком автотряски (подложка); 0 — только стук")]
+        [Range(0f, 1f)] public float RattleBedVolume = 0.35f;
+
         [Header("Искры: горячие кости и крупные комбинации")]
         public ParticleSystem SparksPrefab;
 

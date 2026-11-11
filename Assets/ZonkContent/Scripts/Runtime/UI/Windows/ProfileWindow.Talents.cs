@@ -80,6 +80,7 @@ namespace Zonk.UI.Windows
                 _talentTemplate.gameObject.SetActive(false);
             if (_talentsTab != null)
                 _talentsTab.OnClick(() => ShowPage(Page.Talents));
+            UiPress.UseSound(_talentsTab, Zonk.Presentation.Sfx.Tab);
             if (_talentLearn != null)
                 _talentLearn.OnClick(LearnSelected);
             if (_talentReset != null)

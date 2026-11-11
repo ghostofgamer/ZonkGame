@@ -30,12 +30,15 @@ namespace Zonk.UI
         private readonly RectTransform _root;
         private readonly DiContainer _container;
         private readonly List<UiWindow> _open = new List<UiWindow>();
+        private readonly Zonk.Presentation.TableView _table;
 
-        public UiService(GameConfig config, [Inject(Id = UiRootId)] RectTransform root, DiContainer container)
+        public UiService(GameConfig config, [Inject(Id = UiRootId)] RectTransform root, DiContainer container,
+            [InjectOptional] Zonk.Presentation.TableView table = null)
         {
             _config = config.Ui;
             _root = root;
             _container = container;
+            _table = table;
         }
 
         /// <summary>ID биндинга корневого RectTransform, в котором создаются окна.</summary>
@@ -54,6 +57,8 @@ namespace Zonk.UI
             window.ApplyDefaults(_config);
             setup?.Invoke(window);
             _open.Add(window);
+            if (window.PlaysOpenSound && _table != null && _table.Sound != null)
+                _table.Sound.Play(Zonk.Presentation.Sfx.WindowOpen, 1f, 0.03f);
             await window.ShowAsync(ct);
             return window;
         }

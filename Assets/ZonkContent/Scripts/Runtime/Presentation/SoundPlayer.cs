@@ -21,11 +21,20 @@ namespace Zonk.Presentation
         Thud,
         Whoosh,
         Thunder,
+        // Новые — только в конец: в конфиге событие хранится числом.
+        WindowOpen,
+        Tab,
+        LevelUp,
+        Badge,
+        ChestOpen,
+        ItemUnlocked,
+        CupHit,
     }
 
     /// <summary>
-    /// Проигрывает звуки. Пока звуковых файлов нет, клипы синтезируются в коде (шум, тоны):
-    /// звук сразу есть и ничего не весит в сборке. Настоящие клипы подставляются полями Overrides.
+    /// Проигрывает звуки. Клипы и громкость событий — SoundConfig (GameConfig.Sound); событие без клипов
+    /// синтезируется в коде (шум, тоны) — заглушка, пока свой звук не выбран. Поля Overrides — старый способ, для сцен.
+    /// Один и тот же звук не звучит чаще SoundConfig.RepeatGuard: кнопка (UiPress) и код окна не дают двойной щелчок.
     /// </summary>
     public sealed class SoundPlayer : MonoBehaviour
     {
@@ -40,12 +49,16 @@ namespace Zonk.Presentation
         [SerializeField] private List<Override> _overrides = new List<Override>();
 
         private readonly Dictionary<Sfx, AudioClip> _clips = new Dictionary<Sfx, AudioClip>();
+        private readonly Dictionary<Sfx, float> _lastPlayed = new Dictionary<Sfx, float>();
+        private readonly Dictionary<Sfx, int> _lastClip = new Dictionary<Sfx, int>();
         private IGameSettings _settings;
+        private Zonk.Configs.SoundConfig _config;
 
         [Inject]
-        public void Construct(IGameSettings settings)
+        public void Construct(IGameSettings settings, [InjectOptional] Zonk.Configs.GameConfig config)
         {
             _settings = settings;
+            _config = config != null ? config.Sound : null;
         }
 
 #if UNITY_EDITOR
@@ -60,12 +73,39 @@ namespace Zonk.Presentation
             if (_source == null || (_settings != null && !_settings.Sound))
                 return;
 
-            var clip = Get(sound);
+            var now = Time.unscaledTime;
+            if (_config != null && _config.RepeatGuard > 0f && _lastPlayed.TryGetValue(sound, out var last) &&
+                now - last < _config.RepeatGuard)
+                return;
+
+            var entry = _config != null ? _config.Find(sound) : null;
+            var clip = entry != null ? Pick(sound, entry.Clips) : null;
+            if (clip != null)
+                volume *= entry.Volume;
+            else
+                clip = Get(sound);
             if (clip == null)
                 return;
 
+            _lastPlayed[sound] = now;
             _source.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
             _source.PlayOneShot(clip, volume);
+        }
+
+        /// <summary>Клип события из конфига: несколько — случайный, но не тот же, что прозвучал прошлым.</summary>
+        private AudioClip Pick(Sfx sound, AudioClip[] clips)
+        {
+            if (clips == null || clips.Length == 0)
+                return null;
+            if (clips.Length == 1)
+                return clips[0];
+
+            _lastClip.TryGetValue(sound, out var previous);
+            var index = Random.Range(0, clips.Length - 1);
+            if (index >= previous)
+                index++;
+            _lastClip[sound] = index;
+            return clips[index];
         }
 
         private AudioClip Get(Sfx sound)
@@ -110,6 +150,13 @@ namespace Zonk.Presentation
                 case Sfx.Thud: return Sweep("thud", 0.3f, 120f, 40f, 0.8f);
                 case Sfx.Whoosh: return Whoosh("whoosh", 0.28f, 0.45f);
                 case Sfx.Thunder: return Rumble("thunder", 2.4f, 0.8f);
+                case Sfx.WindowOpen: return Whoosh("open", 0.2f, 0.25f);
+                case Sfx.Tab: return Tone("tab", 0.04f, 1400f, 0.15f, 80f);
+                case Sfx.LevelUp: return Chord("levelup", 0.9f, new[] { 523f, 659f, 784f, 1046f }, 0.3f);
+                case Sfx.Badge: return Chord("badge", 0.4f, new[] { 784f, 1046f }, 0.3f);
+                case Sfx.ChestOpen: return Chord("chest", 0.8f, new[] { 392f, 523f, 659f, 1046f }, 0.3f);
+                case Sfx.ItemUnlocked: return Chord("unlock", 0.5f, new[] { 1046f, 1318f, 1568f }, 0.3f);
+                case Sfx.CupHit: return Noise("cuphit", 0.05f, 0.4f, 110f, 1);
                 default: return null;
             }
         }

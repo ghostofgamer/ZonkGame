@@ -304,7 +304,8 @@ namespace Zonk.Presentation
                         if (speed >= manual.HitMinSpeed && now - lastHit >= manual.HitCooldown)
                         {
                             var strength = Mathf.InverseLerp(manual.HitMinSpeed, manual.HitFullSpeed, speed);
-                            _table.Sound.Play(Sfx.DiceClack, 0.3f + 0.7f * strength, 0.25f);
+                            // Кости бьются о стенку стакана — свой звук, не удар о стол.
+                            _table.Sound.Play(Sfx.CupHit, 0.3f + 0.7f * strength, 0.15f);
                             Haptic(Feel.HapticCupHit);
                             KickCupDice(strength);
                             _manualEnergy = Mathf.Clamp01(_manualEnergy + manual.EnergyPerHit * (0.4f + 0.6f * strength));

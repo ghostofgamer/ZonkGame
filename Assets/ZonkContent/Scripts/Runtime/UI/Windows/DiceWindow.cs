@@ -161,8 +161,8 @@ namespace Zonk.UI.Windows
 
         private void SelectPreset(int index)
         {
+            // Щелчок кнопки звучит сам (UiPress).
             _loadout.SelectPreset(index);
-            _table.Sound.Play(Sfx.Click);
             Reload();
         }
 
@@ -209,7 +209,6 @@ namespace Zonk.UI.Windows
 
             for (var i = 0; i < _dice.Count; i++)
                 _loadout.SetDie(i, _config.StandardDie);
-            _table.Sound.Play(Sfx.Click);
             Reload();
         }
 

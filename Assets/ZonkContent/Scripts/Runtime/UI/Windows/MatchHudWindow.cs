@@ -28,6 +28,8 @@ namespace Zonk.UI.Windows
     /// </summary>
     public sealed class MatchHudWindow : UiWindow
     {
+        public override bool PlaysOpenSound => false;
+
         [SerializeField] private HudPlayerPanel[] _players = new HudPlayerPanel[2];
         [SerializeField] private TMP_Text _turn;
         [SerializeField] private TMP_Text _hint;

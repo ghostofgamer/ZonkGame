@@ -649,6 +649,9 @@ namespace Zonk.Editor.Setup
             // Ощущение партии: всплывающие очки, накрутка, замедление, искры, пыль, вибрация.
             BuildFeel(set.Config);
 
+            // Звуки, выбранные автором (Art/Audio/Sfx).
+            BuildSound(set.Config);
+
             // Комиксовый стиль: ассет стиля; перевод материалов на Zonk/Toon — в конце, когда созданы все материалы.
             BuildToonStyle(set.Config);
 

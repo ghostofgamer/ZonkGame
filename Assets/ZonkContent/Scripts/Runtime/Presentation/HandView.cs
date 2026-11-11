@@ -448,17 +448,25 @@ namespace Zonk.Presentation
         /// <summary>
         /// Тряска вокруг текущей позы: частые смещения и покачивание. Частота, размах и наклон приходят из стиля броска,
         /// фаза каждой оси своя, поэтому тряска каждый раз немного другая.
+        /// hit — удар костей о стенку стакана: в каждой крайней точке хода (стакан меняет направление), с силой 0..1
+        /// по размаху в этот момент. Темп стука — темп тряски. Передавать заранее созданный делегат (без выделений).
         /// </summary>
         public async UniTask ShakeAsync(float duration, float amplitude, float frequency, float tilt, float seed,
-            CancellationToken ct)
+            CancellationToken ct, Action<float> hit = null)
         {
             var basePosition = transform.position;
             var baseRotation = transform.rotation;
+            var lastDirection = 0f;
             // Свой цикл, а не Animate.RunAsync с замыканием: тряска на каждый бросок не создаёт объектов.
             for (var time = 0f; time < duration; time += Time.deltaTime)
             {
                 var phase = time * frequency + seed;
                 var fade = Mathf.Sin(time / duration * Mathf.PI);
+                // Направление хода по главной оси (производная sin — cos): сменилось — кости ударили о стенку.
+                var direction = Mathf.Sign(Mathf.Cos(phase));
+                if (hit != null && lastDirection != 0f && direction != lastDirection)
+                    hit(fade);
+                lastDirection = direction;
                 var offset = new Vector3(Mathf.Sin(phase), Mathf.Abs(Mathf.Sin(phase * 1.3f)) * 0.6f, Mathf.Cos(phase * 0.9f)) *
                              (amplitude * fade);
                 transform.SetPositionAndRotation(basePosition + offset, baseRotation * Quaternion.Euler(

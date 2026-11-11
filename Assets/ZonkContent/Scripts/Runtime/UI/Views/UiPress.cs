@@ -23,7 +23,15 @@ namespace Zonk.UI.Views
         [Tooltip("Сколько секунд кнопка возвращается с перелётом")]
         [SerializeField] private float _releaseTime = 0.24f;
 
+        [Tooltip("Звук нажатия (клипы — SoundConfig). Вкладке — Tab")]
+        [SerializeField] private Zonk.Presentation.Sfx _sound = Zonk.Presentation.Sfx.Click;
+
+        [Tooltip("Без звука нажатия")]
+        [SerializeField] private bool _silent;
+
         private Button _button;
+        private UiWindow _window;
+        private bool _windowSearched;
         private RectTransform _rect;
         private Vector3 _baseScale = Vector3.one;
         private Vector2 _basePosition;
@@ -71,7 +79,46 @@ namespace Zonk.UI.Views
             Capture();
             _pressed = true;
             Begin();
+            PlaySound();
         }
+
+        /// <summary>Щелчок звучит на нажатии, вместе с вдавливанием. Звуки — у окна, в котором кнопка (сцена стола).</summary>
+        private void PlaySound()
+        {
+            if (_silent)
+                return;
+
+            if (!_windowSearched)
+            {
+                // Один раз на кнопку: окно, в котором она лежит, не меняется.
+                _window = GetComponentInParent<UiWindow>(true);
+                _windowSearched = true;
+            }
+
+            if (_window != null && _window.Sound != null)
+                _window.Sound.Play(_sound, 1f, 0.04f);
+        }
+
+        /// <summary>
+        /// Свой звук нажатия кнопке (вкладкам — Sfx.Tab). Вызывать при создании окна (не каждый кадр): на шаблоне —
+        /// копии получат звук сами. Кнопка без UiPress (старый префаб) — ничего.
+        /// </summary>
+        public static void UseSound(Component button, Zonk.Presentation.Sfx sound)
+        {
+            if (button == null)
+                return;
+            var press = button.GetComponent<UiPress>();
+            if (press != null)
+                press._sound = sound;
+        }
+
+#if UNITY_EDITOR
+        public void EditorSetupSound(Zonk.Presentation.Sfx sound, bool silent)
+        {
+            _sound = sound;
+            _silent = silent;
+        }
+#endif
 
         public void OnPointerUp(PointerEventData eventData)
         {

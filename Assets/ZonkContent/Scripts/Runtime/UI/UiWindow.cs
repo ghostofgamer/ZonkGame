@@ -35,6 +35,21 @@ namespace Zonk.UI
             Localization = localization;
         }
 
+        /// <summary>Звуки сцены стола (щелчки кнопок окна — UiPress); вне сцены стола null.</summary>
+        public Zonk.Presentation.SoundPlayer Sound { get; private set; }
+
+        [Inject]
+        public void InjectSound([InjectOptional] Zonk.Presentation.TableView table)
+        {
+            Sound = table != null ? table.Sound : null;
+        }
+
+        /// <summary>
+        /// Звук открытия окна (Sfx.WindowOpen). Постоянные экраны (меню, HUD партии, загрузка, итоги со своим звуком,
+        /// подсказки посреди партии) открываются молча.
+        /// </summary>
+        public virtual bool PlaysOpenSound => true;
+
         protected string T(string key)
         {
             return Localization != null ? Localization.Get(key) : key;

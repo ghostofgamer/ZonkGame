@@ -70,6 +70,7 @@ namespace Zonk.UI.Windows
         private void Awake()
         {
             _tabTemplate.gameObject.SetActive(false);
+            UiPress.UseSound(_tabTemplate, Zonk.Presentation.Sfx.Tab);
             if (_rowTemplate != null)
                 _rowTemplate.gameObject.SetActive(false);
             _back.OnClick(RequestClose);

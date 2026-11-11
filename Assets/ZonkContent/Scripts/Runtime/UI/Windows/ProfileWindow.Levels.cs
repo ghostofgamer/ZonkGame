@@ -50,6 +50,7 @@ namespace Zonk.UI.Windows
                 _levelRowTemplate.gameObject.SetActive(false);
             if (_levelsTab != null)
                 _levelsTab.OnClick(() => ShowPage(Page.Levels));
+            UiPress.UseSound(_levelsTab, Zonk.Presentation.Sfx.Tab);
         }
 
         private void ShowingLevels()

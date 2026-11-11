@@ -155,8 +155,8 @@ namespace Zonk.Table
                         {
                             var extra = _granter.Grant(CurrencyOnly(rewards));
                             granted.AddRange(extra);
+                            // Звук монет — у кошелька итогов (WalletView).
                             screen.ShowRewards(granted);
-                            _table.Sound.Play(Sfx.Coin);
                         }
                     }
                 }
@@ -235,7 +235,7 @@ namespace Zonk.Table
 
                 foreach (var levelUp in levelUps)
                 {
-                    _table.Sound.Play(Sfx.Coin);
+                    _table.Sound.Play(Sfx.LevelUp, 1f, 0f);
                     await screen.PlayBurstAsync(_kit.T("level.up", levelUp.Level), RewardNames.Granted(levelUp.Rewards, _kit.T), UiColors.Gold, true, 1.3f, ct);
                 }
             }
@@ -300,8 +300,9 @@ namespace Zonk.Table
                 earned.Add(new Earned(ResultBadgeKind.Mastery, line, line, null));
             }
 
+            // Значки итогов (достижение, сундук, задание, мастерство) — один звук на все; монеты звучат у кошелька.
             if (earned.Count > 0)
-                _table.Sound.Play(Sfx.Coin);
+                _table.Sound.Play(Sfx.Badge, 1f, 0f);
 
             // Окно не резиновое: показываем первые, про остальные говорим числом. Всё уже выдано.
             var badges = screen.HasBadges;

@@ -15,6 +15,8 @@ namespace Zonk.UI.Windows
     /// </summary>
     public sealed class TutorialTipWindow : UiWindow
     {
+        public override bool PlaysOpenSound => false;
+
         private const float CaptionRoom = 140f;
 
         private static readonly int CenterId = Shader.PropertyToID("_Center");

@@ -70,6 +70,8 @@ namespace Zonk.UI.Windows
             // Строка может быть префабом-деталью (Parts/QuestRow) или шаблоном внутри окна: выключаем только шаблон.
             if (_rowTemplate.gameObject.scene.IsValid())
                 _rowTemplate.gameObject.SetActive(false);
+            UiPress.UseSound(_dailyTab, Zonk.Presentation.Sfx.Tab);
+            UiPress.UseSound(_weeklyTab, Zonk.Presentation.Sfx.Tab);
             _dailyTab.OnClick(() => ShowPeriod(QuestPeriod.Daily));
             _weeklyTab.OnClick(() => ShowPeriod(QuestPeriod.Weekly));
             _back.OnClick(RequestClose);
@@ -136,6 +138,8 @@ namespace Zonk.UI.Windows
             var granted = _quests.Claim(slot);
             if (granted.Count > 0)
             {
+                // В окне заданий кошелька нет: звук монет здесь (WalletView его не сыграет).
+                Sound?.Play(Zonk.Presentation.Sfx.Coin);
                 var texts = new List<string>();
                 foreach (var reward in granted)
                     texts.Add(reward.Currency != null ? reward.Amount + " " + T(reward.Currency.NameKey) : RewardNames.Describe(reward.Item, T));

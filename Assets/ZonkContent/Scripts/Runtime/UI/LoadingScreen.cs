@@ -17,6 +17,8 @@ namespace Zonk.UI
     /// </summary>
     public sealed class LoadingScreen : UiWindow
     {
+        public override bool PlaysOpenSound => false;
+
         [SerializeField] private RectTransform _fill;
         [SerializeField] private TMP_Text _tip;
         [SerializeField] private TMP_Text _title;

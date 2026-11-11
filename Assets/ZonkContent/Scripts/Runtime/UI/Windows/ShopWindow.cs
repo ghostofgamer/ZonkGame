@@ -131,6 +131,7 @@ namespace Zonk.UI.Windows
         private void Awake()
         {
             _tabTemplate.gameObject.SetActive(false);
+            UiPress.UseSound(_tabTemplate, Sfx.Tab);
             if (_cardTemplate != null)
                 _cardTemplate.gameObject.SetActive(false);
             _detailButtonTemplate.gameObject.SetActive(false);
@@ -565,7 +566,6 @@ namespace Zonk.UI.Windows
                         selected ? UiColors.ButtonMuted : UiColors.ButtonAccent, () =>
                         {
                             _loadout.Toggle(multi);
-                            _table.Sound.Play(Sfx.Click);
                             SelectSlot(_slot);
                             SelectItem(multi);
                         });
@@ -587,7 +587,6 @@ namespace Zonk.UI.Windows
                         DetailButton(T("shop.removeFromSpot"), UiColors.ButtonMuted, () =>
                         {
                             _loadout.ClearAt(onSpots.Slot, _spot);
-                            _table.Sound.Play(Sfx.Click);
                             SelectSlot(_slot);
                             SelectItem(onSpots);
                         });
@@ -598,7 +597,6 @@ namespace Zonk.UI.Windows
                         {
                             _loadout.EquipAt(onSpots, _spot);
                             _justEquipped = onSpots;
-                            _table.Sound.Play(Sfx.Click);
                             SelectSlot(_slot);
                         });
                         if (placedAt >= 0)
@@ -612,7 +610,6 @@ namespace Zonk.UI.Windows
                     {
                         _loadout.Equip(cosmetic);
                         _justEquipped = cosmetic;
-                        _table.Sound.Play(Sfx.Click);
                         SelectSlot(_slot);
                     });
                     button.Interactable = !equipped;
@@ -730,11 +727,9 @@ namespace Zonk.UI.Windows
             if (this == null)
                 return;
 
+            // Звук монет — у кошелька магазина (WalletView).
             if (result == AcquireResult.Acquired)
-            {
-                _table.Sound.Play(Sfx.Coin);
                 ShowToast(T("shop.coinsAdded", pack.Amount), UiColors.Good, 0.9f);
-            }
             else if (result == AcquireResult.Unavailable)
             {
                 ShowToast(T("shop.unavailable"), UiColors.Bad, 0.8f);
@@ -750,7 +745,9 @@ namespace Zonk.UI.Windows
             switch (result)
             {
                 case AcquireResult.Acquired:
-                    _table.Sound.Play(Sfx.Coin);
+                    // За монеты звук даёт кошелёк (трата); за рекламу или деньги — «вещь получена».
+                    if (!(option is CurrencyPriceOption))
+                        _table.Sound.Play(Sfx.ItemUnlocked, 1f, 0f);
                     if (item is CosmeticItemConfig cosmetic)
                     {
                         if (HasSpots(cosmetic.Slot))

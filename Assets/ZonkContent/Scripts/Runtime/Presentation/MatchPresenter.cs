@@ -234,9 +234,9 @@ namespace Zonk.Presentation
                     await MoveCupToAsync(hand, cup, seat.ShakePoint.position, 0.3f / Speed, ct);
                     await cameraMove;
 
-                    _table.Sound.Play(Sfx.DiceRattle, 0.8f);
+                    PlayRattleBed();
                     await hand.ShakeAsync(style.ShakeDuration / Speed, style.ShakeAmplitude, style.ShakeFrequency, style.ShakeTilt,
-                        (float)_visualRandom.NextDouble() * 10f, ct);
+                        (float)_visualRandom.NextDouble() * 10f, ct, CupHitHandler);
 
                     // Замах к себе, пауза, рывок вперёд с опрокидыванием: кости вылетают в конце рывка.
                     direction = await WindUpAndSwingAsync(hand, seat, style, Speed, ct);
@@ -410,7 +410,9 @@ namespace Zonk.Presentation
                         // Удар о стол: стук, пыль по силе удара, у своего броска — лёгкая вибрация.
                         if (time - lastClack > ClackCooldown)
                         {
-                            _table.Sound.Play(Sfx.DiceClack, 0.5f, 0.2f);
+                            // Громкость по силе удара: сильный — громко, докатилась — едва слышно.
+                            var hitStrength = Mathf.InverseLerp(0f, feel.TableHitFullSpeed, FallSpeed(recording, i, frame));
+                            _table.Sound.Play(Sfx.DiceClack, Mathf.Lerp(feel.TableHitVolume.x, feel.TableHitVolume.y, hitStrength), 0.12f);
                             lastClack = time;
                             if (local)
                                 Haptic(feel.HapticDiceLand);
@@ -517,9 +519,9 @@ namespace Zonk.Presentation
                 await GrabCupAsync(hand, cup, seat.CupAnchor.ModelItem, 0.25f, ct);
                 await MoveCupToAsync(hand, cup, seat.ShakePoint.position, 0.3f, ct);
 
-                _table.Sound.Play(Sfx.DiceRattle, 0.8f);
+                PlayRattleBed();
                 await hand.ShakeAsync(style.ShakeDuration, style.ShakeAmplitude, style.ShakeFrequency, style.ShakeTilt,
-                    (float)random.NextDouble() * 10f, ct);
+                    (float)random.NextDouble() * 10f, ct, CupHitHandler);
                 var direction = await WindUpAndSwingAsync(hand, seat, style, 1f, ct);
                 await ReturnCupAsync(hand, cupTransform, cupParent, cupLocalPosition, cupLocalRotation,
                     direction * style.FollowThrough, ct);
@@ -629,7 +631,7 @@ namespace Zonk.Presentation
             if (keep.HotDice)
             {
                 // Горячие кости: все шесть искрят, камеру встряхивает, затем кости летят обратно в стакан.
-                _table.Sound.Play(Sfx.HotDice);
+                _table.Sound.Play(Sfx.HotDice, 1f, 0f);
                 SparksAt(_keptOrder, feel.HotDiceSparks);
                 if (feel.HotDiceCameraShake.x > 0f)
                     _table.Camera.Shake(feel.HotDiceCameraShake.x, feel.HotDiceCameraShake.y);
@@ -641,7 +643,7 @@ namespace Zonk.Presentation
 
         public async UniTask PlayZonkAsync(int player, CancellationToken ct)
         {
-            _table.Sound.Play(Sfx.Zonk);
+            _table.Sound.Play(Sfx.Zonk, 1f, 0f);
             _table.Camera.Shake(0.05f, 0.35f);
             if (IsLocal(player))
                 Haptic(Feel.HapticZonk);
@@ -658,7 +660,7 @@ namespace Zonk.Presentation
 
         public async UniTask PlayBankAsync(int player, CancellationToken ct)
         {
-            _table.Sound.Play(Sfx.Bank);
+            _table.Sound.Play(Sfx.Bank, 1f, 0f);
             if (IsLocal(player))
                 Haptic(Feel.HapticBank);
             await UniTask.Delay(TimeSpan.FromSeconds(0.3f / Speed), cancellationToken: ct);
@@ -704,7 +706,8 @@ namespace Zonk.Presentation
 
         public async UniTask ShowResultAsync(bool localWon, CancellationToken ct)
         {
-            _table.Sound.Play(localWon ? Sfx.Win : Sfx.Lose);
+            // Мелодии — без случайного сдвига высоты (иначе фальшивят).
+            _table.Sound.Play(localWon ? Sfx.Win : Sfx.Lose, 1f, 0f);
             await _table.Camera.MoveToAsync(CameraShots.Opponent, 0.8f, ct);
         }
 
@@ -743,6 +746,24 @@ namespace Zonk.Presentation
                 if (slot >= 0 && slot < Dice.Dice.Count)
                     Dice[slot].SetTint(tint);
             }
+        }
+
+        // Стук костей о стакан при автотряске: делегат создаётся один раз, тряска на каждый бросок не выделяет память.
+        private Action<float> _cupHitHandler;
+        private Action<float> CupHitHandler => _cupHitHandler ?? (_cupHitHandler = OnCupHit);
+
+        private void OnCupHit(float strength)
+        {
+            var feel = Feel;
+            _table.Sound.Play(Sfx.CupHit, Mathf.Lerp(feel.CupHitVolume.x, feel.CupHitVolume.y, strength), 0.15f);
+        }
+
+        /// <summary>Запись тряски тихо под стуком автотряски (MatchFeelConfig.RattleBedVolume, 0 — без неё).</summary>
+        private void PlayRattleBed()
+        {
+            var volume = Feel.RattleBedVolume;
+            if (volume > 0f)
+                _table.Sound.Play(Sfx.DiceRattle, volume, 0.05f);
         }
 
         private void OnTableImpact()

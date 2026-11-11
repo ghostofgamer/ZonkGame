@@ -23,6 +23,8 @@ namespace Zonk.UI.Windows
     /// </summary>
     public sealed class ResultsWindow : UiWindow
     {
+        public override bool PlaysOpenSound => false;
+
         [SerializeField] private TMP_Text _title;
         [SerializeField] private RectTransform _lines;
         [SerializeField] private TMP_Text _lineTemplate;

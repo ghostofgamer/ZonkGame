@@ -15,6 +15,7 @@ namespace Zonk.UI.Views
     /// Монеты и энергия с таймером восстановления. Часть префабов окон, обновляется сама, пока видна.
     /// Когда монет становится больше, из точки последнего нажатия в кошелёк летят монетки, а число
     /// «накручивается» — так любая награда (победа, задание, реклама, покупка) видна без кода в месте выдачи.
+    /// Звук монет тоже здесь: на прибавке (долетела первая монетка) и на трате.
     /// </summary>
     public sealed class WalletView : MonoBehaviour
     {
@@ -54,13 +55,19 @@ namespace Zonk.UI.Views
         private bool _counting;
         private bool _refreshing;
 
+        // Звук монет — здесь, в одном месте: число в кошельке выросло (монетка долетела) или уменьшилось (трата).
+        // В местах выдачи звук монет не вызывается, если на экране есть кошелёк.
+        private Zonk.Presentation.SoundPlayer _sound;
+
         [Inject]
-        public void Construct(IWallet wallet, GameConfig config, ILocalization localization, [InjectOptional] UiKit kit)
+        public void Construct(IWallet wallet, GameConfig config, ILocalization localization, [InjectOptional] UiKit kit,
+            [InjectOptional] Zonk.Presentation.TableView table)
         {
             _wallet = wallet;
             _config = config;
             _localization = localization;
             _kit = kit;
+            _sound = table != null ? table.Sound : null;
         }
 
 #if UNITY_EDITOR
@@ -153,6 +160,9 @@ namespace Zonk.UI.Views
                 return;
             }
 
+            // Трата (покупка за монеты): число падает сразу, со звуком.
+            if (_shownCoins != int.MinValue && coins < _shownCoins && _sound != null)
+                _sound.Play(Zonk.Presentation.Sfx.Coin);
             SetCoins(coins);
         }
 
@@ -255,6 +265,9 @@ namespace Zonk.UI.Views
             // Счёт начинает расти, когда долетает первая монетка.
             if (await UniTask.Delay(TimeSpan.FromSeconds(FlightDuration), cancellationToken: ct).SuppressCancellationThrow())
                 return;
+
+            if (_sound != null)
+                _sound.Play(Zonk.Presentation.Sfx.Coin);
 
             var time = 0f;
             while (time < CountDuration)

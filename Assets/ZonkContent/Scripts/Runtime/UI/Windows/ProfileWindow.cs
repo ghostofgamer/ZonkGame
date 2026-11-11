@@ -151,6 +151,9 @@ namespace Zonk.UI.Windows
             if (_achievementTemplate != null && _achievementTemplate.gameObject.scene.IsValid())
                 _achievementTemplate.gameObject.SetActive(false);
             _back.OnClick(RequestClose);
+            UiPress.UseSound(_statsTab, Zonk.Presentation.Sfx.Tab);
+            UiPress.UseSound(_lookTab, Zonk.Presentation.Sfx.Tab);
+            UiPress.UseSound(_achievementsTab, Zonk.Presentation.Sfx.Tab);
             if (_statsTab != null)
                 _statsTab.OnClick(() => ShowPage(Page.Stats));
             if (_lookTab != null)

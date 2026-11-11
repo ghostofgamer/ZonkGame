@@ -45,6 +45,7 @@ Assets/ZonkContent/
   Prefabs/<вид>/   одна папка префабов, внутри по видам: Dice, Cups, Table, Lamps, Environments, Accessories, UI, Characters, Rims (рамки лотка), Hands (рука), Sleeves, Wrist, HandLooks (облик руки)
   Scenes/          Bootstrap (первая в сборке), Table
 Tools/Blender/     скрипты моделей (Blender в фоне), выход в ZonkContent/Art; Source/ — исходники автора (Arms.fbx), вне Assets
+Tools/Audio/       звуки: синтез и подготовка кандидатов из паков (Python из Blender), страница прослушивания listen.html
 ```
 
 **Код.**
@@ -187,6 +188,14 @@ Tools/Blender/     скрипты моделей (Blender в фоне), выхо
 выдача оплаченного — только через `ShopService.SyncPurchases`. Новый товар — завести ID в консолях площадок (список в README).
 
 **Соперник.** Дымная тень: шейдер `Zonk/ShadowSmoke`, текстуры `zonk_smoke.py`, числа в материале `M_ShadowSmoke`. Профессию показывают детали `zonk_oppkit.py` (голова, грудь, предмет на столе), дым общий; соперник — строка в `ZonkSetup.OpponentKit`, меню `Zonk/Art/Apply Opponent Kit`. Шапка не ниже линии глаз (`check_eyes`, образец — ушанка), грудь в полосе 0.12…−0.40 (ниже закрывает стол), предмет лежит на z=0, в руку не берётся, на лоток не заходит (`settle_on_table` доворачивает сам, `WARN table` — уменьшить модель). Вторая безделушка игрока стоит на том же месте: тогда предмет не ставится. Листы проверки — `--preview`.
+
+**Звук.** Звуки событий — `SoundConfig` (`GameConfig.Sound`): событие `Sfx` → клипы (несколько — вразнобой) и громкость;
+без клипов звучит синтез-заглушка `ProceduralSounds`. Новое событие — значение в конец `Sfx` (в конфиге хранится числом).
+Щелчок кнопки даёт `UiPress` (на детали `Parts/Button`), открытие окна — `UiService` (молчащее окно — `PlaysOpenSound`):
+в коде окна `Sfx.Click` на кнопку не вызывать, будет двойной. Звук монет — только кошелёк (`WalletView`: прибавка и трата);
+`Sfx.Coin` в месте выдачи — лишь там, где кошелька на экране нет. Не монеты (уровень, вещь, сундук) — не `Sfx.Coin`. Звуки вводятся по шагам: варианты в `Art/Audio/Trial`
+(`Tools/Audio/zonk_sfx.py`, прослушивание `Tools/Audio/listen.html`), автор выбирает, выбранное — в `Art/Audio/Sfx` и строкой
+в `ZonkSetup.SoundDefaults`. Паки звуков Asset Store — в своих папках в `Assets`, не в `ZonkContent`.
 
 **Обучение.** Первый запуск: в меню одна кнопка, партия `TutorialState` с заданными бросками (`TutorialConfig`). Шаги с целью — только при `TutorialDirector.Guided`; остальные подсказки — один раз в обычных партиях. Новый шаг с целью не должен ломать другие режимы: добавлять в `IsGuidedStep`.
 

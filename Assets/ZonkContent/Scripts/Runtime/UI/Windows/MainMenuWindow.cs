@@ -42,6 +42,8 @@ namespace Zonk.UI.Windows
     /// </summary>
     public sealed class MainMenuWindow : UiWindow
     {
+        public override bool PlaysOpenSound => false;
+
         [SerializeField] private TMP_Text _title;
         [SerializeField] private UiButtonView _campaign;
         [SerializeField] private UiButtonView _hotSeat;
@@ -395,6 +397,7 @@ namespace Zonk.UI.Windows
                 if (this == null)
                     return;
 
+                // Звук монет — у кошелька меню (WalletView), когда число растёт.
                 if (coins > 0)
                     Toast.ShowAsync(_kit, transform, "+" + coins + " " + T(offer.Currency.NameKey), UiColors.Gold, 0.8f, lifetime).Forget();
                 RefreshAdCoins();
