@@ -391,7 +391,8 @@ SOUNDS = {
 # Файл пака -> имя в Trial. Приводятся к одному виду: моно, 44.1 кГц, без тишины в начале, пик −3…−6 дБ.
 # Паки лежат в своих папках в Assets (не в ZonkContent); выбранное потом переносится в игру отдельным шагом.
 
-PACKS = os.path.join(ROOT, "Assets")
+# Паки Asset Store (исходники выбранных звуков) — в Assets/AddedAssets: сторонние ассеты отдельно от игры.
+PACKS = os.path.join(ROOT, "Assets", "AddedAssets")
 CGS = "Casual Game Sounds U6/CasualGameSounds/DM-CGS-{:02d}.wav"
 MIN = "Minimal UI Sounds/{}_Minimal UI Sounds.wav"
 HINTS = "HintsStarsLite/{}.wav"
@@ -616,55 +617,70 @@ def shake_trim(name):
     return finish(x, -4)
 
 
+# Каждый вариант — отдельная функция (вызов лениво): после уборки паков исходников невыбранных вариантов нет,
+# такой вариант пропускается, а выбранные по-прежнему пересобираются.
+
+def _shake_hits():
+    return hits(kenney("dice-shake-2"), 0.07, 4) + hits(kenney("dice-shake-3"), 0.07, 4)
+
+
 def dice_sets():
-    """Наборы ударов: (папка/имя, список ударов). Пишутся и по одному, и очередью для прослушивания."""
-    shake = hits(kenney("dice-shake-2"), 0.07, 4) + hits(kenney("dice-shake-3"), 0.07, 4)
-    grab = hits(kenney("dice-grab-1"), 0.08, 3) + hits(kenney("dice-grab-2"), 0.08, 3)
-    collide = [kenney(f"chips-collide-{i}") for i in range(1, 5)]
-    table1 = [hits(kenney(f"die-throw-{i}"), 0.11, 1)[0] for i in range(1, 5)]
-    table2 = hits(kenney("dice-throw-1"), 0.1, 3) + hits(kenney("dice-throw-3"), 0.1, 3)
-    plastic = [kenney(f"chips-stack-{i}") for i in (1, 2, 5)]
+    """Наборы ударов: папка/имя -> функция, дающая список ударов (пишутся по одному и очередью для прослушивания)."""
     return {
-        "cuphit/cuphit_A_shake_muffled": hit_set([muffle(s) for s in shake], -6),
-        "cuphit/cuphit_B_shake": hit_set(shake, -6),
-        "cuphit/cuphit_C_grab": hit_set(grab, -6),
-        "cuphit/cuphit_D_chips": hit_set([muffle(s, 4000) for s in collide], -6),
-        "tablehit/tablehit_A_die": hit_set(table1, -5),
-        "tablehit/tablehit_B_dice": hit_set(table2, -5),
-        "tablehit/tablehit_C_plastic": hit_set(plastic, -5),
+        "cuphit/cuphit_A_shake_muffled": lambda: hit_set([muffle(s) for s in _shake_hits()], -6),
+        "cuphit/cuphit_B_shake": lambda: hit_set(_shake_hits(), -6),
+        "cuphit/cuphit_C_grab": lambda: hit_set(hits(kenney("dice-grab-1"), 0.08, 3) + hits(kenney("dice-grab-2"), 0.08, 3), -6),
+        "cuphit/cuphit_D_chips": lambda: hit_set([muffle(kenney(f"chips-collide-{i}"), 4000) for i in range(1, 5)], -6),
+        "tablehit/tablehit_A_die": lambda: hit_set([hits(kenney(f"die-throw-{i}"), 0.11, 1)[0] for i in range(1, 5)], -5),
+        "tablehit/tablehit_B_dice": lambda: hit_set(hits(kenney("dice-throw-1"), 0.1, 3) + hits(kenney("dice-throw-3"), 0.1, 3), -5),
+        "tablehit/tablehit_C_plastic": lambda: hit_set([kenney(f"chips-stack-{i}") for i in (1, 2, 5)], -5),
     }
 
 
 def dice_singles():
-    """Звуки целиком (не наборы): тряска, отложить кость, удар кулаком, взмах."""
+    """Звуки целиком (не наборы): тряска, отложить кость, удар кулаком, взмах. Имя -> функция."""
     return {
-        "rattle/rattle_A_shake1": shake_trim("dice-shake-1"),
-        "rattle/rattle_B_shake2": shake_trim("dice-shake-2"),
-        "rattle/rattle_C_shake3": shake_trim("dice-shake-3"),
-        "keep/keep_A_chiplay1": finish(kenney("chip-lay-1"), -6),
-        "keep/keep_B_chiplay3": finish(kenney("chip-lay-3"), -6),
-        "keep/keep_C_chipstack1": finish(kenney("chips-stack-1"), -6),
-        "keep/keep_D_die4": finish(hits(kenney("die-throw-4"), 0.12, 1)[0], -6),
-        "keep/keep_E_grab": finish(kenney("dice-grab-1"), -6),
-        "slam/slam_A_synth_wood": slam_a(),
-        "slam/slam_B_synth_wood_dice": slam_b(),
-        "whoosh/whoosh_A_cardslide1": finish(kenney("card-slide-1"), -6),
-        "whoosh/whoosh_B_cardslide5": finish(kenney("card-slide-5"), -6),
-        "whoosh/whoosh_C_cardshove1": finish(kenney("card-shove-1"), -6),
-        "whoosh/whoosh_D_cardfan1": finish(kenney("card-fan-1"), -6),
-        "whoosh/whoosh_E_casual17": prepare(CGS.format(17), -6),
+        "rattle/rattle_A_shake1": lambda: shake_trim("dice-shake-1"),
+        "rattle/rattle_B_shake2": lambda: shake_trim("dice-shake-2"),
+        "rattle/rattle_C_shake3": lambda: shake_trim("dice-shake-3"),
+        "keep/keep_A_chiplay1": lambda: finish(kenney("chip-lay-1"), -6),
+        "keep/keep_B_chiplay3": lambda: finish(kenney("chip-lay-3"), -6),
+        "keep/keep_C_chipstack1": lambda: finish(kenney("chips-stack-1"), -6),
+        "keep/keep_D_die4": lambda: finish(hits(kenney("die-throw-4"), 0.12, 1)[0], -6),
+        "keep/keep_E_grab": lambda: finish(kenney("dice-grab-1"), -6),
+        "slam/slam_A_synth_wood": slam_a,
+        "slam/slam_B_synth_wood_dice": slam_b,
+        "whoosh/whoosh_A_cardslide1": lambda: finish(kenney("card-slide-1"), -6),
+        "whoosh/whoosh_B_cardslide5": lambda: finish(kenney("card-slide-5"), -6),
+        "whoosh/whoosh_C_cardshove1": lambda: finish(kenney("card-shove-1"), -6),
+        "whoosh/whoosh_D_cardfan1": lambda: finish(kenney("card-fan-1"), -6),
+        "whoosh/whoosh_E_casual17": lambda: prepare(CGS.format(17), -6),
     }
 
 
+def try_make(name, make):
+    """Вариант без исходника (пак почищен) пропускается."""
+    try:
+        return make()
+    except FileNotFoundError:
+        print(f"skip {name}: no source")
+        return None
+
+
 def save_dice():
-    for name, segments in dice_sets().items():
+    for name, make in dice_sets().items():
+        segments = try_make(name, make)
+        if segments is None:
+            continue
         save(name + "_set", preview(segments, abs(hash(name)) % 1000))
         # Удары по одному — для игры; в списке прослушивания не показываются (подпапка parts).
         folder, base = name.split("/")
         for i, s in enumerate(segments, 1):
             save(f"{folder}/parts/{base}_{i}", s)
-    for name, x in dice_singles().items():
-        save(name, x)
+    for name, make in dice_singles().items():
+        x = try_make(name, make)
+        if x is not None:
+            save(name, x)
 
 
 # ---------- шаг 6: гром (синтез) и сундук (тряска + открытие) ----------
@@ -855,44 +871,39 @@ def thunder_take(n, max_s=6.0, fade_s=1.4):
     return finish(x, -3, fade_ms=50)
 
 
+def rpg(name):
+    return pack(KENNEY_RPG, name)
+
+
+def impact(kind):
+    return [pack(KENNEY_IMPACT, f"{kind}_{i:03d}") for i in range(5)]
+
+
 def step6_sounds():
-    wood = [pack(KENNEY_IMPACT, f"impactWood_light_{i:03d}") for i in range(5)]
-    plank = [pack(KENNEY_IMPACT, f"impactPlank_medium_{i:03d}") for i in range(5)]
-    coins = pack(KENNEY_RPG, "handleCoins")
-    latch = pack(KENNEY_RPG, "metalLatch")
-    click = pack(KENNEY_RPG, "metalClick")
-    creak1, creak2, creak3 = (pack(KENNEY_RPG, f"creak{i}") for i in (1, 2, 3))
-    lid = pack(KENNEY_RPG, "bookClose")
-    heavy_lid = pack(KENNEY_RPG, "doorClose_4")
-    door = trim(pack(KENNEY_RPG, "doorOpen_1"), 0.9)
-    coins2 = pack(KENNEY_RPG, "handleCoins2")
-    star = prepare(HINTS.format("Brightest Star 3"), -4, 1.3)
-    bell_star = prepare(HINTS.format("Bell Star 2"), -4, 1.1)
+    """Гром и сундук: имя -> функция (лениво, см. try_make)."""
     return {
-        "thunder/thunder_A_rec1": thunder_take(1),
-        "thunder/thunder_B_rec2": thunder_take(2),
-        "thunder/thunder_C_rec3": thunder_take(3),
-        "thunder/thunder_D_rec4": thunder_take(4),
-        "thunder/thunder_E_rec5": thunder_take(5),
-        "thunder/thunder_F_rec6": thunder_take(6),
-        "chestshake/chestshake_A_wood_coins": box_shake(wood, coins, 9, 600),
-        "chestshake/chestshake_B_plank_coins": box_shake(plank, coins, 9, 601),
-        "chestshake/chestshake_C_wood": box_shake(wood, None, 9, 602),
+        **{f"thunder/thunder_{c}_rec{n}": (lambda n=n: thunder_take(n)) for c, n in zip("ABCDEF", range(1, 7))},
+        "chestshake/chestshake_A_wood_coins": lambda: box_shake(impact("impactWood_light"), rpg("handleCoins"), 9, 600),
+        "chestshake/chestshake_B_plank_coins": lambda: box_shake(impact("impactPlank_medium"), rpg("handleCoins"), 9, 601),
+        "chestshake/chestshake_C_wood": lambda: box_shake(impact("impactWood_light"), None, 9, 602),
         # Защёлка, скрип, крышка откинулась, монеты.
-        "chestopen/chestopen_A_latch_creak_coins": chest_scene([
-            (0, latch, 0.4), (0.1, creak3, 0.7), (0.32, lid, 0.6), (0.36, coins, 0.8)]),
+        "chestopen/chestopen_A_latch_creak_coins": lambda: chest_scene([
+            (0, rpg("metalLatch"), 0.4), (0.1, rpg("creak3"), 0.7), (0.32, rpg("bookClose"), 0.6), (0.36, rpg("handleCoins"), 0.8)]),
         # Защёлка, долгий скрип, тяжёлая крышка, блеск (Bell Star).
-        "chestopen/chestopen_B_latch_creak_heavy_star": chest_scene([
-            (0, latch, 0.4), (0.08, trim(creak1, 0.45), 0.7), (0.5, heavy_lid, 0.5), (0.52, bell_star, 0.7)]),
+        "chestopen/chestopen_B_latch_creak_heavy_star": lambda: chest_scene([
+            (0, rpg("metalLatch"), 0.4), (0.08, trim(rpg("creak1"), 0.45), 0.7), (0.5, rpg("doorClose_4"), 0.5),
+            (0.52, prepare(HINTS.format("Bell Star 2"), -4, 1.1), 0.7)]),
         # Щелчок, скрип, монеты сыплются.
-        "chestopen/chestopen_C_click_creak_coins": chest_scene([
-            (0, click, 0.5), (0.12, trim(creak2, 0.5), 0.6), (0.5, coins, 0.8), (0.62, coins2, 0.6)]),
+        "chestopen/chestopen_C_click_creak_coins": lambda: chest_scene([
+            (0, rpg("metalClick"), 0.5), (0.12, trim(rpg("creak2"), 0.5), 0.6), (0.5, rpg("handleCoins"), 0.8),
+            (0.62, rpg("handleCoins2"), 0.6)]),
         # Защёлка и скрип двери (крышка тяжёлая), потом монеты.
-        "chestopen/chestopen_D_latch_door_coins": chest_scene([
-            (0, latch, 0.4), (0.08, door, 0.7), (0.7, coins, 0.7)]),
+        "chestopen/chestopen_D_latch_door_coins": lambda: chest_scene([
+            (0, rpg("metalLatch"), 0.4), (0.08, trim(rpg("doorOpen_1"), 0.9), 0.7), (0.7, rpg("handleCoins"), 0.7)]),
         # Защёлка, короткий скрип, крышка, и волшебное «сокровище» (Brightest Star).
-        "chestopen/chestopen_E_latch_creak_magic": chest_scene([
-            (0, latch, 0.4), (0.1, creak3, 0.6), (0.32, lid, 0.5), (0.34, star, 0.8)]),
+        "chestopen/chestopen_E_latch_creak_magic": lambda: chest_scene([
+            (0, rpg("metalLatch"), 0.4), (0.1, rpg("creak3"), 0.6), (0.32, rpg("bookClose"), 0.5),
+            (0.34, prepare(HINTS.format("Brightest Star 3"), -4, 1.3), 0.8)]),
     }
 
 
@@ -931,7 +942,11 @@ def copy_final():
     import shutil
     os.makedirs(FINAL_DIR, exist_ok=True)
     for trial, final in FINAL.items():
-        shutil.copyfile(os.path.join(OUT, trial + ".wav"), os.path.join(FINAL_DIR, final + ".wav"))
+        source = os.path.join(OUT, trial + ".wav")
+        if not os.path.exists(source):
+            print(f"MISSING {trial}: Sfx/{final}.wav not updated")
+            continue
+        shutil.copyfile(source, os.path.join(FINAL_DIR, final + ".wav"))
         print(f"-> Sfx/{final}.wav")
     for trial, final in FINAL_SETS.items():
         n = 1
@@ -945,8 +960,12 @@ if __name__ == "__main__":
     for name, make in SOUNDS.items():
         save(name, make())
     for name, pick in PICKS.items():
-        save(name, prepare(*pick))
+        x = try_make(name, lambda pick=pick: prepare(*pick))
+        if x is not None:
+            save(name, x)
     save_dice()
-    for name, x in step6_sounds().items():
-        save(name, x)
+    for name, make in step6_sounds().items():
+        x = try_make(name, make)
+        if x is not None:
+            save(name, x)
     copy_final()

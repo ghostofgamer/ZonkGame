@@ -195,7 +195,7 @@ Tools/Audio/       звуки: синтез и подготовка кандид
 в коде окна `Sfx.Click` на кнопку не вызывать, будет двойной. Звук монет — только кошелёк (`WalletView`: прибавка и трата);
 `Sfx.Coin` в месте выдачи — лишь там, где кошелька на экране нет. Не монеты (уровень, вещь, сундук) — не `Sfx.Coin`. Звуки вводятся по шагам: варианты в `Art/Audio/Trial`
 (`Tools/Audio/zonk_sfx.py`, прослушивание `Tools/Audio/listen.html`), автор выбирает, выбранное — в `Art/Audio/Sfx` и строкой
-в `ZonkSetup.SoundDefaults`. Паки звуков Asset Store — в своих папках в `Assets`, не в `ZonkContent`.
+в `ZonkSetup.SoundDefaults`. Паки звуков и музыки Asset Store — в `Assets/AddedAssets/<пак>` (решение автора 11.11), не в `ZonkContent`; в сборку идёт только то, на что ссылается `SoundConfig`.
 
 **Обучение.** Первый запуск: в меню одна кнопка, партия `TutorialState` с заданными бросками (`TutorialConfig`). Шаги с целью — только при `TutorialDirector.Guided`; остальные подсказки — один раз в обычных партиях. Новый шаг с целью не должен ломать другие режимы: добавлять в `IsGuidedStep`.
 

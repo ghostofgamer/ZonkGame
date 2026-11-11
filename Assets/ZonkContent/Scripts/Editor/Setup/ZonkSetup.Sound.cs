@@ -107,12 +107,29 @@ namespace Zonk.Editor.Setup
     /// <summary>
     /// Импорт звуков игры (Art/Audio) под телефоны и браузер: моно, распаковка при загрузке (короткие звуки без задержки),
     /// Vorbis 70%. В WebGL Unity всё равно перекодирует в AAC. Музыке (длинной) потом нужен Streaming — отдельной папкой.
+    /// Только при первом импорте файла: ручные правки в инспекторе (например, качество грома 30%) не затираются.
     /// </summary>
     public sealed class ZonkAudioImport : AssetPostprocessor
     {
+        /// <summary>
+        /// «Низкие» звуки без высоких частот (гром, стук, тряска, кулак, Зонк, поражение, шелест вкладки): 22 кГц —
+        /// на слух то же, память и вес на Android вдвое меньше. Звонкое (монеты, награды, щелчок) — 44 кГц.
+        /// В браузере выигрыш только в весе скачивания: WebAudio раскодирует под свою частоту.
+        /// </summary>
+        public static readonly string[] LowRate =
+        {
+            "weather_thunder", "match_slam", "match_zonk", "match_lose", "dice_cuphit", "dice_rattle", "dice_table",
+            "dice_keep", "dice_whoosh", "ui_tab", "reward_chest_shake",
+        };
+
+        /// <summary>Длинные редкие звуки: на Android хранятся сжатыми и раскодируются при проигрывании (память ×10 меньше).</summary>
+        public static readonly string[] CompressedInMemoryOnAndroid = { "weather_thunder" };
+
+        public const int LowSampleRate = 22050;
+
         private void OnPreprocessAudio()
         {
-            if (!assetPath.StartsWith(ZonkSetup.Root + "/Art/Audio/"))
+            if (!assetPath.StartsWith(ZonkSetup.Root + "/Art/Audio/") || !assetImporter.importSettingsMissing)
                 return;
 
             var importer = (AudioImporter)assetImporter;
@@ -125,6 +142,67 @@ namespace Zonk.Editor.Setup
             settings.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
             settings.preloadAudioData = true;
             importer.defaultSampleSettings = settings;
+            ApplyRules(importer, assetPath);
+        }
+
+        /// <summary>Частота и хранение на Android по имени файла. Качество сжатия не трогает (ручные правки остаются).</summary>
+        public static bool ApplyRules(AudioImporter importer, string path)
+        {
+            var name = System.IO.Path.GetFileNameWithoutExtension(path);
+            var changed = false;
+            var settings = importer.defaultSampleSettings;
+            if (Matches(name, LowRate) && (settings.sampleRateSetting != AudioSampleRateSetting.OverrideSampleRate ||
+                                           settings.sampleRateOverride != LowSampleRate))
+            {
+                settings.sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate;
+                settings.sampleRateOverride = LowSampleRate;
+                importer.defaultSampleSettings = settings;
+                changed = true;
+            }
+
+            if (Matches(name, CompressedInMemoryOnAndroid))
+            {
+                var android = importer.ContainsSampleSettingsOverride("Android")
+                    ? importer.GetOverrideSampleSettings("Android")
+                    : importer.defaultSampleSettings;
+                if (android.loadType != AudioClipLoadType.CompressedInMemory)
+                {
+                    android.loadType = AudioClipLoadType.CompressedInMemory;
+                    importer.SetOverrideSampleSettings("Android", android);
+                    changed = true;
+                }
+            }
+
+            return changed;
+        }
+
+        private static bool Matches(string name, string[] prefixes)
+        {
+            foreach (var prefix in prefixes)
+            {
+                if (name.StartsWith(prefix))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Правила частоты и хранения для уже импортированных звуков игры (Art/Audio/Sfx).</summary>
+        [MenuItem("Zonk/Setup/Optimize Sound Import", priority = 8)]
+        public static void OptimizeMenu()
+        {
+            var count = 0;
+            foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { ZonkSetup.SfxFolder }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (AssetImporter.GetAtPath(path) is AudioImporter importer && ApplyRules(importer, path))
+                {
+                    importer.SaveAndReimport();
+                    count++;
+                }
+            }
+
+            Debug.Log($"[Zonk] Sound import optimized: {count} clips");
         }
     }
 }
