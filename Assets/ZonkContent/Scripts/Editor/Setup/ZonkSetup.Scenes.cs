@@ -114,8 +114,15 @@ namespace Zonk.Editor.Setup
             var source = soundGo.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0f;
+            // Музыка локации: два источника для перехода между треками (MusicPlayer).
+            var musicGo = new GameObject("Music");
+            var musicA = MusicSource(musicGo);
+            var musicB = MusicSource(musicGo);
+            var music = musicGo.AddComponent<MusicPlayer>();
+            music.EditorSetup(musicA, musicB, stage);
+
             var sound = soundGo.AddComponent<SoundPlayer>();
-            sound.EditorSetup(source);
+            sound.EditorSetup(source, music);
 
             // Свет и атмосфера по профилю локации. Постобработка (Volume) выключена, пока профиль её не включит
             // на подходящем уровне качества: для телефонов и браузера она дорогая.
@@ -175,6 +182,18 @@ namespace Zonk.Editor.Setup
         /// Предпросмотр в сцене редактора: экземпляр префаба в якоре. В игре якорь пересоздаёт его сам,
         /// поэтому объект помечен как несохраняемый, чтобы не дублировать экипировку.
         /// </summary>
+        /// <summary>Источник фоновой музыки: по кругу, без 3D, выше звуков по приоритету (не вытесняется).</summary>
+        private static AudioSource MusicSource(GameObject go)
+        {
+            var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = true;
+            source.spatialBlend = 0f;
+            source.priority = 0;
+            source.volume = 0f;
+            return source;
+        }
+
         private static void PreviewInEditor(CosmeticAnchor anchor, CosmeticItemConfig item)
         {
             var source = item.Payload is PrefabPayload prefab ? EditorPrefabOf(prefab) : null;

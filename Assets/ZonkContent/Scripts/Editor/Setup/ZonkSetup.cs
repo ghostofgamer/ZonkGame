@@ -129,6 +129,7 @@ namespace Zonk.Editor.Setup
             FixUiFonts();
             SlimPostProcessData();
             AddTalentsToWindows();
+            UpgradeVolumeSliders();
             AddLevelsToProfile();
             ApplyComicSkin();
             SlimPrimitiveMeshes();

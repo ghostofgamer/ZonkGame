@@ -468,6 +468,175 @@ def selected_frame():
     return compose((INK, np.maximum(smooth(0, drop), smooth(0, ring))), (np.dstack([grey, grey, grey]), smooth(-4.5, ring)))
 
 
+# ---------- Ползунок громкости (Parts/VolumeSlider) ----------
+# Всё в двойном разрешении (импорт с Pixels Per Unit 200): на экране ровно, без мыла после сжатия.
+
+SLIDER_W, SLIDER_H, SLIDER_INK = 1024, 128, 11.0
+SLIDER_TOP, SLIDER_BOTTOM = 10, 104          # капсула жёлоба по высоте; ниже — жёсткая тень
+
+
+def slider_body(x, y, grow=0.0):
+    """Капсула полосы ползунка: общая у жёлоба и заливки, чтобы заливка ложилась ровно в контур."""
+    r = (SLIDER_BOTTOM - SLIDER_TOP) * 0.5
+    return rounded_box(x, y, 8, SLIDER_TOP, SLIDER_W - 8, SLIDER_BOTTOM, r) - grow
+
+
+def slider_track():
+    """Жёлоб 1024×128, граница 9-slice 64 слева и справа: толстый контур, жёсткая тень вниз, утопленная серединка
+    (тень под верхним краем, мелкий растр). Белое — цвет жёлоба задаёт Image.color (тёмный)."""
+    x, y = grid(SLIDER_W, SLIDER_H)
+    body = slider_body(x, y)
+    drop = slider_body(x, y - 12)
+    inner = smooth(-SLIDER_INK, body)
+    top_shade = smooth(SLIDER_TOP + SLIDER_INK + 16, y, 3)          # тень под верхним краем: жёлоб утоплен
+    grey = 1.0 - 0.16 * dots(x, y, 12, 2.2) - 0.35 * top_shade
+    color = np.dstack([grey, grey, grey])
+    return compose((INK, np.maximum(smooth(0, body), smooth(0, drop))), (color, inner))
+
+
+def slider_fill():
+    """Заливка 1024×128 (Image Filled, слева направо): капсула без контура внутри контура жёлоба. Сверху блик,
+    снизу полоса тени с растром. Белое — цвет (золото) задаёт Image.color."""
+    x, y = grid(SLIDER_W, SLIDER_H)
+    body = slider_body(x, y, -SLIDER_INK)
+    mid = (SLIDER_TOP + SLIDER_BOTTOM) * 0.5
+    lower = smooth(y, mid + 10, 1.5)                                  # нижняя часть: 1 ниже середины
+    grey = 1.0 - 0.18 * lower - 0.14 * lower * dots(x, y, 10, 2.4)
+    color = np.dstack([grey, grey, grey])
+    shine = capsule(x, y, 60, SLIDER_TOP + SLIDER_INK + 12, SLIDER_W - 60, SLIDER_TOP + SLIDER_INK + 12, 6.0)
+    return compose((color, smooth(0, body)), (np.array([1.0, 1.0, 1.0]), smooth(0, shine) * smooth(0, body + 6)))
+
+
+def face_uv(x, y, origin, u, v):
+    """Координаты точки в грани-параллелограмме (origin, рёбра u и v): s, t от 0 до 1 внутри."""
+    det = u[0] * v[1] - u[1] * v[0]
+    px, py = x - origin[0], y - origin[1]
+    return (px * v[1] - py * v[0]) / det, (u[0] * py - u[1] * px) / det
+
+
+def face_pips(s, t, count, radius):
+    """Точки грани по раскладке кости (в координатах грани): расстояние, меньше нуля — точка."""
+    spots = {1: [(0.5, 0.5)], 2: [(0.27, 0.27), (0.73, 0.73)], 3: [(0.24, 0.24), (0.5, 0.5), (0.76, 0.76)]}[count]
+    return union(*[np.hypot(s - a, t - b) - radius for a, b in spots])
+
+
+def sparkle(x, y, cx, cy, r):
+    """Искра-звёздочка в четыре луча (комиксовый блеск): расстояние, меньше нуля внутри."""
+    return polygon_sdf(x, y, regular_star(cx, cy, r, r * 0.3, rays=4, rot=-math.pi / 2))
+
+
+def slider_knob():
+    """Ручка ползунка 192×192 — объёмная кость в изометрии, чуть наклонена (катится): сверху крупная красная
+    единица с бликом, слева 2, справа 3. Скруглённый силуэт, толстый контур, чернильные рёбра, грани разной
+    светлоты, растр в тени, жёсткая тень, искра блеска у угла. Не красится."""
+    size = 192
+    x, y = grid(size, size)
+    cx, top_y, half, rise, tall = 90, 22, 60, 31, 72                  # вершина, полуширина, подъём ребра, высота
+    pivot_x, pivot_y, tilt = 90, 96, math.radians(-10)
+
+    def turn(px, py):
+        """Наклон всей кости: точку экрана — в оси кости."""
+        c, s_ = math.cos(tilt), math.sin(tilt)
+        dx, dy = px - pivot_x, py - pivot_y
+        return pivot_x + dx * c + dy * s_, pivot_y - dx * s_ + dy * c
+
+    def hexagon(px, py):
+        pts = [(cx, top_y), (cx + half, top_y + rise), (cx + half, top_y + rise + tall),
+               (cx, top_y + 2 * rise + tall), (cx - half, top_y + rise + tall), (cx - half, top_y + rise)]
+        return polygon_sdf(px, py, pts) - 7.0                          # скругление силуэта
+
+    rx, ry = turn(x, y)
+    body = hexagon(rx, ry)
+    drop = hexagon(*turn(x - 9, y - 10))
+    top = ((cx, top_y), (half, rise), (-half, rise))
+    left = ((cx - half, top_y + rise), (half, rise), (0, tall))
+    right = ((cx, top_y + 2 * rise), (half, -rise), (0, tall))
+    cream = np.array([1.0, 0.97, 0.9])
+    layers = [(INK, smooth(0, drop)), (INK, smooth(0, body))]
+    for (origin, u, v), shade, count, pip_color in (
+            (top, 1.0, 1, RED), (left, 0.86, 2, INK), (right, 0.7, 3, INK)):
+        fs, ft = face_uv(rx, ry, origin, u, v)
+        inside = np.minimum(np.minimum(fs, 1 - fs), np.minimum(ft, 1 - ft))
+        face = smooth(0, -inside * 64 + 0.5) * smooth(0, body + 9)
+        color = np.broadcast_to(cream * shade, (size, size, 3))
+        if shade < 0.8:                                               # тень справа — растр точками
+            color = np.where((dots(x, y, 9, 2.0) > 0.5)[..., None], cream * shade * 0.84, color)
+        layers.append((color, face))
+        radius = 0.21 if count == 1 else 0.13
+        layers.append((pip_color, smooth(0, face_pips(fs, ft, count, radius) * 64) * face))
+        if count == 1:                                                # блик на красной точке
+            layers.append((np.array([1.0, 0.66, 0.6]), smooth(0, face_pips(fs + 0.07, ft + 0.07, 1, 0.065) * 64) * face))
+    mid_x, mid_y = cx, top_y + 2 * rise
+    seams = union(capsule(rx, ry, mid_x, mid_y, cx - half, top_y + rise, 3.4),
+                  capsule(rx, ry, mid_x, mid_y, cx + half, top_y + rise, 3.4),
+                  capsule(rx, ry, mid_x, mid_y, cx, top_y + 2 * rise + tall, 3.4))
+    layers.append((INK, smooth(0, seams)))
+    # Искра блеска у верхнего левого угла — поверх контура, как в комиксе.
+    star = sparkle(x, y, 40, 40, 22)
+    layers += [(INK, smooth(0, star - 5)), (np.array([1.0, 1.0, 1.0]), smooth(0, star))]
+    small = sparkle(x, y, 18, 70, 10)
+    layers += [(INK, smooth(0, small - 4)), (np.array([1.0, 1.0, 1.0]), smooth(0, small))]
+    return compose(*layers)
+
+
+def badge_icon(symbol, fill):
+    """Значок-медаль 192×192: цветной круг в золотом ободке, толстый контур и жёсткая тень, растр в нижней части,
+    блик дугой, искра; поверх белый символ с чернильным контуром и тенью. symbol(x, y) — расстояние (меньше нуля
+    внутри), символ ужат к центру, чтобы стоять внутри ободка."""
+    size, cx, cy = 192, 90, 88
+    x, y = grid(size, size)
+    outer = np.hypot(x - cx, y - cy) - 80
+    drop = np.hypot(x - cx - 9, y - cy - 9) - 80
+    r = np.hypot(x - cx, y - cy)
+    rim = smooth(-7, outer)                                           # всё внутри контура
+    disc = smooth(0, r - 64)                                          # цветной круг внутри ободка
+    rim_shade = np.where((((x - cx) + (y - cy)) > 50)[..., None], GOLD * 0.78, GOLD)
+    shade = (np.hypot(x - cx + 22, y - cy + 22) > 74) & (dots(x, y, 10, 2.6) > 0.5)   # полумесяц тени снизу справа
+    color = np.where(shade[..., None], np.asarray(fill) * 0.72, np.asarray(fill))
+    a = np.arctan2(y - cy, x - cx)
+    shine = np.where((a > -2.8) & (a < -1.8), np.abs(r - 52) - 4.5, 1e3)
+
+    k = 0.86
+    sym = lambda px, py: symbol(cx + (px - cx) / k, cy + (py - cy) / k) * k
+    body = sym(x, y)
+    star = sparkle(x, y, 152, 34, 20)
+    return compose((INK, smooth(0, drop)), (INK, smooth(0, outer)), (rim_shade, rim),
+                   (INK, smooth(0, np.abs(r - 64) - 2.5) * rim), (color, disc),
+                   (np.array([1.0, 1.0, 1.0]), smooth(0, shine) * 0.85),
+                   (INK, smooth(0, sym(x - 4, y - 4) - 4.5)), (INK, smooth(0, body - 4.5)),
+                   (np.array([1.0, 1.0, 1.0]), smooth(0, body)),
+                   (INK, smooth(0, star - 4.5)), (np.array([1.0, 1.0, 1.0]), smooth(0, star)))
+
+
+def arc(x, y, cx, cy, r, spread, width):
+    """Дуга радиуса r вправо от центра (±spread радиан) толщиной width с круглыми концами."""
+    a = np.arctan2(y - cy, x - cx)
+    band = np.abs(np.hypot(x - cx, y - cy) - r) - width
+    ends = np.minimum(np.hypot(x - cx - r * math.cos(spread), y - cy - r * math.sin(spread)),
+                      np.hypot(x - cx - r * math.cos(spread), y - cy + r * math.sin(spread))) - width
+    return np.where(np.abs(a) < spread, band, ends)
+
+
+def icon_sound(x, y):
+    """Динамик и две толстые волны."""
+    box = rounded_box(x, y, 38, 72, 66, 108, 5)
+    cone = polygon_sdf(x, y, [(58, 74), (94, 46), (94, 134), (58, 106)])
+    # Волны — дуги с круглыми концами (без скачков расстояния: контур не заливает промежуток между ними).
+    near = arc(x, y, 96, 90, 24, 0.85, 6.0)
+    far = arc(x, y, 96, 90, 50, 0.85, 6.0)
+    return union(box, cone, near, far)
+
+
+def icon_music(x, y):
+    """Две ноты с толстым ребром."""
+    head_a = np.hypot((x - 64) / 1.3, y - 126) - 15
+    head_b = np.hypot((x - 124) / 1.3, y - 112) - 15
+    stem_a = capsule(x, y, 79, 122, 79, 54, 6)
+    stem_b = capsule(x, y, 139, 108, 139, 40, 6)
+    beam = capsule(x, y, 79, 56, 139, 42, 11)
+    return union(head_a, head_b, stem_a, stem_b, beam)
+
+
 # ---------- Значки кнопок меню (96×96, белые с контуром: читаются на любой кнопке) ----------
 
 MENU_ICON = 96
@@ -564,6 +733,17 @@ def menu_icons():
         save("Icon_" + name, menu_icon(shape), folder)
 
 
+def volume_slider():
+    """Ползунок громкости (Parts/VolumeSlider), всё вдвое крупнее экрана (Pixels Per Unit 200): жёлоб UI_Slider_Track
+    (9-slice 64 слева и справа), заливка UI_Slider_Fill (Filled), ручка-кость UI_Slider_Knob, значки-медали
+    UI_Icon_Sound (красная, динамик) и UI_Icon_Music (синяя, ноты) — цветные, не красятся."""
+    save("UI_Slider_Track", slider_track())
+    save("UI_Slider_Fill", slider_fill())
+    save("UI_Slider_Knob", slider_knob())
+    save("UI_Icon_Sound", badge_icon(icon_sound, (0.91, 0.27, 0.2)))
+    save("UI_Icon_Music", badge_icon(icon_music, (0.22, 0.52, 0.95)))
+
+
 def main():
     comic = os.path.join(SPRITES, "Comic")
     os.makedirs(comic, exist_ok=True)
@@ -588,6 +768,7 @@ def main():
     save("UI_Badge_Level", level_badge())       # подложка номера уровня (Parts/PlayerLevel)
     save("UI_Icon_Check", check_badge())         # отметка надетого (Parts/AppearanceCell, Parts/ShopCard)
     save("UI_Frame_Selected", selected_frame())  # обод надетого, 9-slice 44
+    volume_slider()                              # ползунок громкости: жёлоб, заливка, ручка-кость, значки
 
 
 if __name__ == "__main__" and "--only" in sys.argv:
@@ -597,6 +778,8 @@ if __name__ == "__main__" and "--only" in sys.argv:
             "UI_Icon_Check": check_badge, "UI_Frame_Selected": selected_frame}
     if "--menu" in sys.argv:
         menu_icons()
+    if "--slider" in sys.argv:
+        volume_slider()
     for _name in [n for n in sys.argv[sys.argv.index("--only") + 1].split(",") if n]:
         save(_name, _map[_name]())
 elif __name__ == "__main__":

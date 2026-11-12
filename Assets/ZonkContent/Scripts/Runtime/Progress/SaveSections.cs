@@ -260,6 +260,13 @@ namespace Zonk.Progress
         public bool Sound = true;
         public bool Music = true;
 
+        /// <summary>
+        /// Громкость звуков и музыки (ползунки), 0…1. Новые поля, без миграции: старое сохранение читает 1, а прежний
+        /// выключатель (Sound/Music = false) по-прежнему значит «тишина» — громкость 0, пока игрок не сдвинет ползунок.
+        /// </summary>
+        public float SoundVolume = 1f;
+        public float MusicVolume = 1f;
+
         /// <summary>Скорость анимаций: 1 = обычная, 2 = быстрая.</summary>
         public int Speed = 1;
 

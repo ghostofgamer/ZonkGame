@@ -144,38 +144,41 @@ namespace Zonk.Editor.Setup
             // Язык: флаг и название текущего языка, по нажатию — окно выбора.
             var language = Nest(LanguageButtonGameObjectPart(), column, "Language").GetComponent<LanguageButtonView>();
             Height(language, 80);
-            var sound = ButtonView("Sound", column, 28, _ui.Palette.Button);
-            var music = ButtonView("Music", column, 28, _ui.Palette.Button);
+            // Громкость звуков и музыки — ползунками (Parts/VolumeSlider) вместо кнопок «вкл/выкл».
+            var soundVolume = VolumeRow("SoundVolume", column, "UI_Icon_Sound");
+            var musicVolume = VolumeRow("MusicVolume", column, "UI_Icon_Music");
             var speed = ButtonView("Speed", column, 28, _ui.Palette.Button);
             var vibration = ButtonView("Vibration", column, 28, _ui.Palette.Button);
             var back = ButtonView("Back", column, 28, _ui.Palette.ButtonMuted);
-            foreach (var button in new[] { sound, music, speed, vibration, back })
+            foreach (var button in new[] { speed, vibration, back })
                 Height(button, 72);
 
             var window = root.gameObject.AddComponent<SettingsWindow>();
-            window.EditorSetup(title, sound, music, speed, back, language, vibration);
+            window.EditorSetup(title, speed, back, language, vibration);
+            window.EditorSetupVolume(soundVolume, musicVolume);
             return window;
         }
 
         private static PauseWindow BuildPause(RectTransform root)
         {
             Dim(root, 0.6f);
-            var panel = CenterPanel(root, new Vector2(640f, 720f));
+            var panel = CenterPanel(root, new Vector2(640f, PausePanelHeight));
             var column = Column(panel, 18, 32);
             var title = Text("Title", column, _ui.BoldFont, 44, _ui.Palette.Gold);
             Height(title, 80);
 
             var resume = ButtonView("Resume", column, 30, _ui.Palette.ButtonAccent);
-            var sound = ButtonView("Sound", column, 28, _ui.Palette.Button);
-            var music = ButtonView("Music", column, 28, _ui.Palette.Button);
+            var soundVolume = VolumeRow("SoundVolume", column, "UI_Icon_Sound");
+            var musicVolume = VolumeRow("MusicVolume", column, "UI_Icon_Music");
             var rules = ButtonView("Rules", column, 28, _ui.Palette.Button);
             var exit = ButtonView("Exit", column, 28, _ui.Palette.ButtonMuted);
             var surrender = ButtonView("Surrender", column, 28, _ui.Palette.ButtonMuted);
-            foreach (var button in new[] { resume, sound, music, rules, exit, surrender })
+            foreach (var button in new[] { resume, rules, exit, surrender })
                 Height(button, 72);
 
             var window = root.gameObject.AddComponent<PauseWindow>();
-            window.EditorSetup(title, resume, sound, music, rules, exit, surrender);
+            window.EditorSetup(title, resume, rules, exit, surrender);
+            window.EditorSetupVolume(soundVolume, musicVolume);
             return window;
         }
 

@@ -60,6 +60,33 @@ namespace Zonk.UI
             return UiFormat.Format(Localization, key, args);
         }
 
+        /// <summary>
+        /// Ползунки громкости окна (настройки, пауза): звуки и музыка. 0 — выключено, отдельных выключателей нет.
+        /// Отпустил ползунок звуков — пробный щелчок на новой громкости. Нет ползунка в префабе — строки просто нет.
+        /// </summary>
+        protected void BindVolume(Zonk.Progress.IGameSettings settings, VolumeSliderView sound, VolumeSliderView music)
+        {
+            if (settings == null)
+                return;
+
+            if (sound != null)
+            {
+                sound.Setup(T("settings.soundVolume"), settings.SoundVolume, VolumePercent, v => settings.SoundVolume = v,
+                    () =>
+                    {
+                        if (Sound != null)
+                            Sound.Play(Zonk.Presentation.Sfx.Click);
+                    });
+            }
+
+            if (music != null)
+            {
+                music.Setup(T("settings.musicVolume"), settings.MusicVolume, VolumePercent, v => settings.MusicVolume = v, null);
+            }
+        }
+
+        private string VolumePercent(int percent) => T("settings.volumePercent", percent);
+
         protected CanvasGroup Group => _group != null ? _group : _group = GetComponent<CanvasGroup>();
 
         private UiTransitionTarget Target => _target ?? (_target = new UiTransitionTarget((RectTransform)transform, Group));

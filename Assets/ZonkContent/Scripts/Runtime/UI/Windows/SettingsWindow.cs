@@ -13,14 +13,16 @@ using Zonk.UI.Views;
 namespace Zonk.UI.Windows
 {
     /// <summary>
-    /// Настройки: звук, музыка, скорость анимаций и язык. Кнопка языка — флаг и название текущего языка
+    /// Настройки: громкость звуков и музыки (ползунки), скорость анимаций и язык. Кнопка языка — флаг и название текущего языка
     /// (деталь Parts/LanguageButton), открывает окно выбора языка. Закрытие — WaitCloseRequestAsync.
     /// </summary>
     public sealed class SettingsWindow : UiWindow
     {
         [SerializeField] private TMP_Text _title;
-        [SerializeField] private UiButtonView _sound;
-        [SerializeField] private UiButtonView _music;
+
+        [Tooltip("Ползунки громкости звуков и музыки (копии Parts/VolumeSlider)")]
+        [SerializeField] private VolumeSliderView _soundVolume;
+        [SerializeField] private VolumeSliderView _musicVolume;
         [SerializeField] private UiButtonView _speed;
 
         [Tooltip("Вибрация (показывается только там, где она есть). Пусто — кнопки нет")]
@@ -62,12 +64,16 @@ namespace Zonk.UI.Windows
             _hint = hint;
         }
 
-        public void EditorSetup(TMP_Text title, UiButtonView sound, UiButtonView music, UiButtonView speed, UiButtonView back,
+        public void EditorSetupVolume(VolumeSliderView sound, VolumeSliderView music)
+        {
+            _soundVolume = sound;
+            _musicVolume = music;
+        }
+
+        public void EditorSetup(TMP_Text title, UiButtonView speed, UiButtonView back,
             LanguageButtonView language, UiButtonView vibration = null)
         {
             _title = title;
-            _sound = sound;
-            _music = music;
             _speed = speed;
             _back = back;
             _language = language;
@@ -77,16 +83,7 @@ namespace Zonk.UI.Windows
 
         private void Awake()
         {
-            _sound.OnClick(() =>
-            {
-                _settings.Sound = !_settings.Sound;
-                Refresh();
-            });
-            _music.OnClick(() =>
-            {
-                _settings.Music = !_settings.Music;
-                Refresh();
-            });
+
             _speed.OnClick(() =>
             {
                 _settings.Speed = _settings.Speed >= 2 ? 1 : 2;
@@ -124,8 +121,7 @@ namespace Zonk.UI.Windows
         {
             _title.text = T("menu.settings");
             _back.SetText(T("ui.back"));
-            _sound.SetText(T(_settings.Sound ? "settings.soundOn" : "settings.soundOff"));
-            _music.SetText(T(_settings.Music ? "settings.musicOn" : "settings.musicOff"));
+            BindVolume(_settings, _soundVolume, _musicVolume);
             _speed.SetText(T("settings.speed", _settings.Speed));
             if (_vibration != null)
             {

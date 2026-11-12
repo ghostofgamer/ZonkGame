@@ -188,9 +188,15 @@ namespace Zonk.UI.Views
                 SetEnergyWithTimer(regenSeconds);
         }
 
-        /// <summary>«3/5» рядом со значком или «Энергия: 3/5» словами. Собирается только при смене запаса или языка.</summary>
+        /// <summary>
+        /// «3/5» рядом со значком или «Энергия: 3/5» словами. Собирается только при смене запаса или языка.
+        /// Сверх потолка (энергия из наград: достижения, уровни, боссы, задания — она не сгорает, а восстановление
+        /// стоит) — только число: «9», а не непонятное «9/5».
+        /// </summary>
         private string EnergyHead(int amount, int cap)
         {
+            if (cap > 0 && amount > cap)
+                return _energyIcon != null ? amount.ToString() : UiFormat.Format(_localization, "ui.energyOver", amount);
             return _energyIcon != null ? amount + "/" + cap : UiFormat.Format(_localization, "ui.energy", amount, cap);
         }
 

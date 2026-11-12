@@ -35,6 +35,15 @@ namespace Zonk.Configs
 
         [Tooltip("Освещение и атмосфера сцены с этим предметом (для локаций; у слота должно быть DrivesLighting). Пусто — GameConfig.DefaultLighting")]
         public LightingProfileConfig Lighting;
+
+        [Tooltip("Фоновая музыка локации (Addressables: грузится с локацией, в памяти один трек). Пусто — тишина")]
+        public UnityEngine.AddressableAssets.AssetReferenceT<AudioClip> Music;
+
+        [Tooltip("Громкость трека: выравнивает треки разных паков между собой (общая громкость — SoundConfig.MusicVolume)")]
+        [Range(0f, 1f)] public float MusicVolume = 1f;
+
+        /// <summary>Есть ссылка на трек.</summary>
+        public bool HasMusic => Music != null && Music.RuntimeKeyIsValid();
     }
 
     /// <summary>Только материал (текстура, цвет) на базовой модели слота.</summary>

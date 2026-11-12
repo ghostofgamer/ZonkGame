@@ -120,11 +120,59 @@ namespace Zonk.Configs
         [Tooltip("Высота грома: далеко ниже и глуше — близко как в записи")]
         public Vector2 ThunderPitch = new Vector2(0.85f, 1f);
 
+        [Tooltip("Запись грома (Addressables): грузится, пока идёт гроза, и выгружается с ней — в остальных локациях " +
+                 "её нет в памяти. Пусто — звук Sfx.Thunder из SoundConfig")]
+        public UnityEngine.AddressableAssets.AssetReferenceT<AudioClip> Thunder;
+
+        [Tooltip("Музыка на время грома (доля громкости, 1 — не трогать)")]
+        [Range(0f, 1f)] public float ThunderMusicDuck = 0.6f;
+
         public override async UniTask RunAsync(AtmosphereContext context, CancellationToken ct)
         {
             if (context.Flash == null)
                 return;
 
+            var handle = default(UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle<AudioClip>);
+            AudioClip clip = null;
+            if (context.Sound != null && Thunder != null && Thunder.RuntimeKeyIsValid())
+            {
+                try
+                {
+                    handle = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<AudioClip>(Thunder.RuntimeKey);
+                    clip = await handle.ToUniTask(cancellationToken: ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    Release(handle);
+                    return;
+                }
+                catch (Exception e)
+                {
+                    // Не загрузилось: гром из таблицы звуков (или синтез), гроза идёт дальше.
+                    Debug.LogWarning($"[Atmosphere] Thunder failed to load: {e.Message}");
+                    Release(handle);
+                    handle = default;
+                }
+            }
+
+            try
+            {
+                await LoopAsync(context, clip, ct);
+            }
+            finally
+            {
+                Release(handle);
+            }
+        }
+
+        private static void Release(UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle<AudioClip> handle)
+        {
+            if (handle.IsValid())
+                UnityEngine.AddressableAssets.Addressables.Release(handle);
+        }
+
+        private async UniTask LoopAsync(AtmosphereContext context, AudioClip thunder, CancellationToken ct)
+        {
             while (!ct.IsCancellationRequested)
             {
                 if (await UniTask.Delay(TimeSpan.FromSeconds(Random.Range(Interval.x, Interval.y)), cancellationToken: ct)
@@ -150,7 +198,12 @@ namespace Zonk.Configs
                 // Ассеты, созданные до этих полей, могут прочитать нули: тогда значения по умолчанию.
                 var volume = ThunderVolume == Vector2.zero ? new Vector2(0.45f, 1f) : ThunderVolume;
                 var pitch = ThunderPitch == Vector2.zero ? new Vector2(0.85f, 1f) : ThunderPitch;
-                context.Sound.Play(Sfx.Thunder, Mathf.Lerp(volume.x, volume.y, near), 0.04f, Mathf.Lerp(pitch.x, pitch.y, near));
+                var loudness = Mathf.Lerp(volume.x, volume.y, near);
+                var height = Mathf.Lerp(pitch.x, pitch.y, near) * (1f + Random.Range(-0.04f, 0.04f));
+                if (thunder != null)
+                    context.Sound.PlayClip(thunder, loudness, height, ThunderMusicDuck);
+                else
+                    context.Sound.Play(Sfx.Thunder, loudness, 0.04f, Mathf.Lerp(pitch.x, pitch.y, near));
             }
         }
     }

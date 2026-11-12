@@ -49,30 +49,39 @@ namespace Zonk.Presentation
         [SerializeField] private AudioSource _source;
         [SerializeField] private List<Override> _overrides = new List<Override>();
 
+        [Tooltip("Фоновая музыка: приглушается на время звуков с SoundConfig.Entry.MusicDuck < 1. Пусто — не приглушать")]
+        [SerializeField] private MusicPlayer _music;
+
         private readonly Dictionary<Sfx, AudioClip> _clips = new Dictionary<Sfx, AudioClip>();
         private readonly Dictionary<Sfx, float> _lastPlayed = new Dictionary<Sfx, float>();
         private readonly Dictionary<Sfx, int> _lastClip = new Dictionary<Sfx, int>();
         private IGameSettings _settings;
         private Zonk.Configs.SoundConfig _config;
 
+        private Base.Services.Saves.ISaveStore _saves;
+
         [Inject]
-        public void Construct(IGameSettings settings, [InjectOptional] Zonk.Configs.GameConfig config)
+        public void Construct(IGameSettings settings, [InjectOptional] Zonk.Configs.GameConfig config,
+            [InjectOptional] Base.Services.Saves.ISaveStore saves)
         {
+            _saves = saves;
             _settings = settings;
             _config = config != null ? config.Sound : null;
         }
 
 #if UNITY_EDITOR
-        public void EditorSetup(AudioSource source)
+        public void EditorSetup(AudioSource source, MusicPlayer music = null)
         {
             _source = source;
+            _music = music;
         }
 #endif
 
         /// <param name="pitch">Высота относительно записи (гром вдали — ниже); сверху добавляется случайный сдвиг pitchJitter.</param>
         public void Play(Sfx sound, float volume = 1f, float pitchJitter = 0.08f, float pitch = 1f)
         {
-            if (_source == null || (_settings != null && !_settings.Sound))
+            var user = UserVolume;
+            if (_source == null || user <= 0f)
                 return;
 
             var now = Time.unscaledTime;
@@ -91,7 +100,38 @@ namespace Zonk.Presentation
 
             _lastPlayed[sound] = now;
             _source.pitch = pitch * (1f + Random.Range(-pitchJitter, pitchJitter));
-            _source.PlayOneShot(clip, volume);
+            _source.PlayOneShot(clip, volume * user);
+            if (_music != null && entry != null && entry.MusicDuck < 1f)
+                _music.Duck(entry.MusicDuck, clip.length);
+        }
+
+        /// <summary>
+        /// Свой клип мимо таблицы событий (гром грозовой локации грузится вместе с грозой): громкость ползунка
+        /// «Звуки» учитывается, повтор не ограничивается.
+        /// </summary>
+        public void PlayClip(AudioClip clip, float volume, float pitch = 1f, float musicDuck = 1f)
+        {
+            var user = UserVolume;
+            if (_source == null || clip == null || user <= 0f)
+                return;
+
+            _source.pitch = pitch;
+            _source.PlayOneShot(clip, volume * user);
+            if (_music != null && musicDuck < 1f)
+                _music.Duck(musicDuck, clip.length);
+        }
+
+        /// <summary>Громкость ползунка «Звуки» по кривой SoundConfig.VolumeCurve; 0 — звуки выключены.</summary>
+        private float UserVolume
+        {
+            get
+            {
+                // До загрузки сохранения настроек ещё нет: звуки на полной громкости.
+                if (_settings == null || (_saves != null && !_saves.IsLoaded))
+                    return 1f;
+                var slider = _settings.SoundVolume;
+                return _config != null ? _config.Curve(slider) : slider * slider;
+            }
         }
 
         /// <summary>Клип события из конфига: несколько — случайный, но не тот же, что прозвучал прошлым.</summary>

@@ -64,6 +64,7 @@ namespace Zonk.Editor.Setup
             ComicSprite("UI_Spark", 0, 100f, 32);
             ComicSprite("UI_Icon_Check", 0, 100f, 128);
             ComicSprite("UI_Frame_Selected", 44, 100f, 128);
+            ImportVolumeSprites();
             ComicSprite("Comic/UI_Burst_A", 0, 100f, 1024);
             ComicSprite("Comic/UI_Burst_B", 0, 100f, 1024);
             for (var i = 0; i < FlameFrames; i++)

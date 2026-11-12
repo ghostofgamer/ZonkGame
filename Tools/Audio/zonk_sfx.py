@@ -391,8 +391,8 @@ SOUNDS = {
 # Файл пака -> имя в Trial. Приводятся к одному виду: моно, 44.1 кГц, без тишины в начале, пик −3…−6 дБ.
 # Паки лежат в своих папках в Assets (не в ZonkContent); выбранное потом переносится в игру отдельным шагом.
 
-# Паки Asset Store (исходники выбранных звуков) — в Assets/AddedAssets: сторонние ассеты отдельно от игры.
-PACKS = os.path.join(ROOT, "Assets", "AddedAssets")
+# Паки Asset Store (исходники выбранных звуков) — в Assets/AddedAssets/Sounds (музыка — AddedAssets/Music): сторонние ассеты отдельно от игры.
+PACKS = os.path.join(ROOT, "Assets", "AddedAssets", "Sounds")
 CGS = "Casual Game Sounds U6/CasualGameSounds/DM-CGS-{:02d}.wav"
 MIN = "Minimal UI Sounds/{}_Minimal UI Sounds.wav"
 HINTS = "HintsStarsLite/{}.wav"

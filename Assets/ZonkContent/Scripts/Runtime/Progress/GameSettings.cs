@@ -9,6 +9,12 @@ namespace Zonk.Progress
         bool Sound { get; set; }
         bool Music { get; set; }
 
+        /// <summary>Громкость звуков 0…1 (ползунок). 0 — звуки выключены (Sound = false).</summary>
+        float SoundVolume { get; set; }
+
+        /// <summary>Громкость музыки 0…1 (ползунок). 0 — музыка выключена (Music = false).</summary>
+        float MusicVolume { get; set; }
+
         /// <summary>Множитель скорости анимаций: 1 или 2.</summary>
         int Speed { get; set; }
 
@@ -43,6 +49,8 @@ namespace Zonk.Progress
             set
             {
                 Data.Sound = value;
+                if (value && Data.SoundVolume <= Silent)
+                    Data.SoundVolume = 1f;
                 Saved();
             }
         }
@@ -53,9 +61,38 @@ namespace Zonk.Progress
             set
             {
                 Data.Music = value;
+                if (value && Data.MusicVolume <= Silent)
+                    Data.MusicVolume = 1f;
                 Saved();
             }
         }
+
+        public float SoundVolume
+        {
+            get => Data.Sound ? Clamp(Data.SoundVolume) : 0f;
+            set
+            {
+                Data.SoundVolume = Clamp(value);
+                Data.Sound = Data.SoundVolume > Silent;
+                Saved();
+            }
+        }
+
+        public float MusicVolume
+        {
+            get => Data.Music ? Clamp(Data.MusicVolume) : 0f;
+            set
+            {
+                Data.MusicVolume = Clamp(value);
+                Data.Music = Data.MusicVolume > Silent;
+                Saved();
+            }
+        }
+
+        /// <summary>Ниже — тишина (ползунок у самого края).</summary>
+        private const float Silent = 0.001f;
+
+        private static float Clamp(float value) => value < 0f ? 0f : value > 1f ? 1f : value;
 
         public int Speed
         {

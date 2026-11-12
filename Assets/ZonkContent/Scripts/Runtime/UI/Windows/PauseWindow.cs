@@ -25,8 +25,10 @@ namespace Zonk.UI.Windows
     {
         [SerializeField] private TMP_Text _title;
         [SerializeField] private UiButtonView _resume;
-        [SerializeField] private UiButtonView _sound;
-        [SerializeField] private UiButtonView _music;
+
+        [Tooltip("Ползунки громкости звуков и музыки (копии Parts/VolumeSlider)")]
+        [SerializeField] private VolumeSliderView _soundVolume;
+        [SerializeField] private VolumeSliderView _musicVolume;
         [SerializeField] private UiButtonView _rules;
         [SerializeField] private UiButtonView _exit;
         [SerializeField] private UiButtonView _surrender;
@@ -43,13 +45,17 @@ namespace Zonk.UI.Windows
         }
 
 #if UNITY_EDITOR
-        public void EditorSetup(TMP_Text title, UiButtonView resume, UiButtonView sound, UiButtonView music, UiButtonView rules,
+        public void EditorSetupVolume(VolumeSliderView sound, VolumeSliderView music)
+        {
+            _soundVolume = sound;
+            _musicVolume = music;
+        }
+
+        public void EditorSetup(TMP_Text title, UiButtonView resume, UiButtonView rules,
             UiButtonView exit, UiButtonView surrender)
         {
             _title = title;
             _resume = resume;
-            _sound = sound;
-            _music = music;
             _rules = rules;
             _exit = exit;
             _surrender = surrender;
@@ -62,16 +68,7 @@ namespace Zonk.UI.Windows
             _rules.OnClick(() => _choice.Set(PauseChoice.Rules));
             _exit.OnClick(() => _choice.Set(PauseChoice.ExitToMenu));
             _surrender.OnClick(() => _choice.Set(PauseChoice.Surrender));
-            _sound.OnClick(() =>
-            {
-                _settings.Sound = !_settings.Sound;
-                Refresh();
-            });
-            _music.OnClick(() =>
-            {
-                _settings.Music = !_settings.Music;
-                Refresh();
-            });
+
         }
 
         protected override void OnShowing()
@@ -88,8 +85,7 @@ namespace Zonk.UI.Windows
         {
             _title.text = T("match.pause");
             _resume.SetText(T("match.resume"));
-            _sound.SetText(T(_settings.Sound ? "settings.soundOn" : "settings.soundOff"));
-            _music.SetText(T(_settings.Music ? "settings.musicOn" : "settings.musicOff"));
+            BindVolume(_settings, _soundVolume, _musicVolume);
             _rules.SetText(T("menu.rules"));
             _exit.SetText(T("match.exitMenu"));
             _surrender.SetText(T("match.surrender"));
