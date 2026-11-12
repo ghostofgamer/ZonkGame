@@ -339,7 +339,10 @@ namespace Zonk.UI.Windows
             IReadOnlyList<ContentConfig> entries = _themes;
             if (slot != null)
             {
-                var items = _content.All<CosmeticItemConfig>().FindAll(i => i.TabSlot == slot && (_inventory.IsOwned(i) || !i.HiddenInShop && _shop.IsObtainable(i.Price)));
+                // Скрытый предмет без цены (ночные варианты локаций — только фон глав) «есть» у всех, но в магазине ему не место;
+                // скрытое, полученное за игру (аватары боссов), видно, когда получено.
+                var items = _content.All<CosmeticItemConfig>().FindAll(i => i.TabSlot == slot &&
+                    (_inventory.IsOwned(i) && !(i.HiddenInShop && i.Price.IsFree) || !i.HiddenInShop && _shop.IsObtainable(i.Price)));
                 items.Sort((a, b) => a.Order.CompareTo(b.Order));
                 entries = items;
             }

@@ -21,6 +21,12 @@ namespace Zonk.Configs
         public GameModeConfig HotSeatMode;
         public GameModeConfig CampaignMode;
 
+        [Header("Покупки")]
+        [Tooltip("Продажа за деньги. Решение автора 11.11: выпуск без покупок на всех площадках (Яндекс закрыл покупки игре). " +
+                 "Выключено — платные вещи, пакеты монет, особое предложение и премиум сезона скрыты, даже если площадка " +
+                 "отвечает, что оплата есть. Включить, когда товары заведены в консоли площадки")]
+        public bool PurchasesEnabled;
+
         [Header("Валюты")]
         public CurrencyConfig Coins;
         public CurrencyConfig Energy;

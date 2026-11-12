@@ -60,6 +60,14 @@ namespace Zonk.Editor.Setup
             Debug.Log("[Zonk] Hand look icons baked: " + baked + ". Without a model (no icon): " + string.Join(", ", skipped));
         }
 
+        /// <summary>Только стаканы: золотой стакан (материал на обычном) снимался плоским образцом — «доской».</summary>
+        [MenuItem("Zonk/Art/Bake Cup Icons", priority = 45)]
+        public static void BakeCupIconsMenu()
+        {
+            var baked = BakeShopIcons(out var skipped, "cup_");
+            Debug.Log("[Zonk] Cup icons baked: " + baked + ". Without a model (no icon): " + string.Join(", ", skipped));
+        }
+
         /// <summary>Только обычная кость: у неё иконки не было — пустая карточка в «Моих костях». Принятые иконки особых не трогаются.</summary>
         [MenuItem("Zonk/Art/Bake Standard Die Icon", priority = 45)]
         public static void BakeStandardDieIconMenu()
@@ -208,6 +216,19 @@ namespace Zonk.Editor.Setup
                         case MeshMaterialPayload mesh:
                             subject = MeshSubject("Skin", mesh.Mesh != null ? mesh.Mesh : dieMesh, mesh.Material, null);
                             break;
+                        case MaterialPayload material when BaseModelOf(cosmetic) != null:
+                            // Материал на базовой модели слота (золотой стакан — это материал на обычном стакане):
+                            // снимается модель в этом материале, а не плоский образец — иначе иконка «доска».
+                            subject = Object.Instantiate(BaseModelOf(cosmetic));
+                            foreach (var renderer in subject.GetComponentsInChildren<Renderer>(true))
+                            {
+                                var materials = renderer.sharedMaterials;
+                                for (var i = 0; i < materials.Length; i++)
+                                    materials[i] = material.Material;
+                                renderer.sharedMaterials = materials;
+                            }
+
+                            break;
                         case MaterialPayload material:
                             subject = GameObject.CreatePrimitive(PrimitiveType.Quad);
                             Object.DestroyImmediate(subject.GetComponent<Collider>());
@@ -227,6 +248,16 @@ namespace Zonk.Editor.Setup
             }
 
             return subject;
+        }
+
+        /// <summary>Модель предмета слота по умолчанию (стакан), если это префаб; у сукна и тона кожи — null (снимается образец).</summary>
+        private static GameObject BaseModelOf(CosmeticItemConfig item)
+        {
+            var fallback = item.Slot != null ? item.Slot.DefaultItem : null;
+            if (fallback == null || fallback == item || !(fallback.Payload is PrefabPayload prefab))
+                return null;
+
+            return prefab.Prefab != null ? prefab.Prefab : prefab.Asset != null ? prefab.Asset.editorAsset : null;
         }
 
         private static GameObject MeshSubject(string name, Mesh mesh, Material material, Material accent)

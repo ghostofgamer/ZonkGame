@@ -123,6 +123,7 @@ namespace Zonk
             }
 
             config.Products = products;
+            config.PurchasesEnabled = _config.PurchasesEnabled;
             // Без AsSingle: шаблон уже пометил тип синглтоном, и Zenject 6+ запрещает второй AsSingle даже после Unbind.
             // Экземпляр один и тот же, поэтому FromInstance достаточно.
             Container.Rebind<MonetizationConfig>().FromInstance(config);

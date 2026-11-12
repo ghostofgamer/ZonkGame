@@ -40,7 +40,8 @@ namespace Base.Services.Monetization
             _config = config;
         }
 
-        public bool IsAvailable => _purchases.IsAvailable;
+        /// <summary>Можно продавать: площадка умеет и игра включила продажу (MonetizationConfig.PurchasesEnabled).</summary>
+        public bool IsAvailable => _purchases.IsAvailable && _config.PurchasesEnabled;
 
         public event Action<string> Delivered;
 
@@ -69,7 +70,7 @@ namespace Base.Services.Monetization
                 return PurchaseOutcome.UnknownProduct;
             }
 
-            if (!_purchases.IsAvailable)
+            if (!IsAvailable)
                 return PurchaseOutcome.Unavailable;
 
             await _saves.WaitLoadedAsync(cancellationToken);
