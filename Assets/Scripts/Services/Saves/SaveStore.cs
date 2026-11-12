@@ -30,6 +30,15 @@ namespace Base.Services.Saves
         private static readonly TimeSpan LoadTimeout = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(5);
 
+        /// <summary>
+        /// Отложенные записи (RequestSave) — не чаще: прогресс партии просит сохранить почти на каждом броске, а запись —
+        /// это сериализация всех разделов и вызовы площадки (у VK лимит вызовов в час). Явные SaveNowAsync (покупка,
+        /// потеря фокуса) идут сразу.
+        /// </summary>
+        private const float MinWriteIntervalSeconds = 30f;
+
+        private float _lastWrite = float.NegativeInfinity;
+
         private readonly ICloudSaveService _cloud;
         private readonly Dictionary<string, Dictionary<int, ISaveMigration>> _migrations =
             new Dictionary<string, Dictionary<int, ISaveMigration>>();
@@ -187,8 +196,11 @@ namespace Base.Services.Saves
             {
                 _saveScheduled = false;
                 var json = Serialize();
+                _lastWrite = Time.realtimeSinceStartup;
                 await _cloud.SaveAsync(json, cancellationToken);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Debug.Log($"[Saves] Saved {json.Length} chars");
+#endif
             }
             finally
             {
@@ -328,6 +340,11 @@ namespace Base.Services.Saves
         private async UniTaskVoid DelayedSaveAsync()
         {
             await UniTask.Delay(SaveDelay, ignoreTimeScale: true);
+
+            // Прошлая запись была недавно: дождаться интервала (просьбы за это время сольются в одну запись).
+            var wait = _lastWrite + MinWriteIntervalSeconds - Time.realtimeSinceStartup;
+            if (wait > 0f)
+                await UniTask.Delay(TimeSpan.FromSeconds(wait), ignoreTimeScale: true);
 
             // Запись могла уже пройти через SaveNowAsync.
             if (!_saveScheduled)

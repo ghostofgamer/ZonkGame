@@ -651,6 +651,9 @@ VARIANTS = {
     "basement_A_drips_hum_rats": lambda: mix((room_tone(92, hum=1.0), 1.0), (drips(81, 0.3), 0.6), (squeaks(95, 1), 0.2)),
     # Дом (часы — нет, очаг — да): очаг в комнате.
     "home_A_fire": lambda: reverb(mix((fire(5, **FIRE_CALM), 1.0), (room_tone(94), 0.3)), 0.6, 0.15),
+    # Полночь дома: гроза за окном (молнии и гром — эффект света), дождя-частиц в комнате нет — ливень по окну
+    # и крыше входит в саму петлю вместе с очагом.
+    "homemidnight_A_fire_rain": lambda: reverb(mix((fire(5, **FIRE_CALM), 1.0), (rain(73, 1.8, roof=True), 0.7), (room_tone(94), 0.3)), 0.6, 0.15),
     # Дождь грозы поверх фона: корабль — открытая палуба (ровный дождь), полночь дома — в комнате (по окну и крыше).
     "rain_A_ship": lambda: mix((rain(72, 1.0), 1.0)),
     "rain_B_home": lambda: mix((rain(73, 1.8, roof=True), 1.0)),
@@ -669,7 +672,7 @@ PICK = {
     "amb_basement": "basement_A_drips_hum_rats",
     "amb_home": "home_A_fire",
     "amb_rain_ship": "rain_A_ship",
-    "amb_rain_home": "rain_B_home",
+    "amb_home_midnight": "homemidnight_A_fire_rain",
 }
 GAME = os.path.join(ROOT, "Assets", "ZonkContent", "Art", "Audio", "Ambience")
 

@@ -44,6 +44,7 @@ namespace Zonk.Presentation
         // при первом обращении, наклон и множитель — поверх них.
         private Transform _lamp;
         private string _lampSlot;
+        private bool _lampMissing;
         private Vector3 _lampBasePosition;
         private Quaternion _lampBaseRotation;
         private Vector2 _tableLightBase;
@@ -133,6 +134,7 @@ namespace Zonk.Presentation
         /// <summary>Модели на столе догрузились или сменились: лампы и свет локации собираются заново.</summary>
         private void OnInstancesChanged()
         {
+            _lampMissing = false;
             _stage.CollectLights(_lights);
             ApplyLights();
         }
@@ -263,11 +265,16 @@ namespace Zonk.Presentation
         /// <summary>Наклон лампы слота вокруг точки подвеса (LampSwayEffect, каждый кадр). Ноль — лампа на месте.</summary>
         private void SwayLamp(string slotId, float tiltX, float tiltZ, float pivotAbove)
         {
+            // Лампы нет: не искать её каждый кадр, пока предметы на столе не сменятся (OnInstancesChanged).
+            if (_lamp == null && _lampMissing && _lampSlot == slotId)
+                return;
+
             if (_lamp == null || _lampSlot != slotId)
             {
                 RestoreLamp();
                 _lamp = _stage != null ? _stage.SpotAnchor(slotId, 0) : null;
                 _lampSlot = slotId;
+                _lampMissing = _lamp == null;
                 if (_lamp == null)
                     return;
                 _lampBasePosition = _lamp.position;

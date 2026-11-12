@@ -26,7 +26,8 @@ namespace Zonk.Editor.Setup
             EnsureFolder(Prefabs + "/UI");
 
             var regular = FontAsset("NotoSans-Regular");
-            var bold = FontAsset("NotoSans-Bold");
+            // Жирный шрифт ставит комикс-оформление (Rubik, ApplyComicSkin); Noto Bold убран 12.11 как неиспользуемый.
+            var bold = regular;
             var transitions = BuildTransitions();
 
             var config = Asset<UiConfig>(ConfigsFolder + "/Ui/UiConfig.asset", c =>

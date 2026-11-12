@@ -117,7 +117,8 @@ namespace Zonk.UI.Views
             while (!ct.IsCancellationRequested)
             {
                 Refresh();
-                if (await UniTask.Delay(500, true, cancellationToken: ct).SuppressCancellationThrow())
+                await UniTask.Delay(500, true);
+                if (ct.IsCancellationRequested)
                     return;
             }
         }
@@ -280,7 +281,9 @@ namespace Zonk.UI.Views
             {
                 var t = AnimateEaseOut(time / CountDuration);
                 SetCoins(from + Mathf.RoundToInt((_targetCoins - from) * t));
-                if (await UniTask.Yield(PlayerLoopTiming.Update, ct).SuppressCancellationThrow())
+                // Без токена и без SuppressCancellationThrow: тот создаёт объект на каждом кадре (правило AGENTS).
+                await UniTask.Yield(PlayerLoopTiming.Update);
+                if (ct.IsCancellationRequested)
                     return;
                 time += Time.unscaledDeltaTime;
             }
@@ -315,7 +318,8 @@ namespace Zonk.UI.Views
                     var b = Vector3.Lerp(control, target, eased);
                     rect.position = Vector3.Lerp(a, b, eased);
                     rect.localScale = Vector3.one * (1.2f - 0.5f * t);
-                    if (await UniTask.Yield(PlayerLoopTiming.Update, ct).SuppressCancellationThrow())
+                    await UniTask.Yield(PlayerLoopTiming.Update);
+                    if (ct.IsCancellationRequested)
                         return;
                     time += Time.unscaledDeltaTime;
                 }

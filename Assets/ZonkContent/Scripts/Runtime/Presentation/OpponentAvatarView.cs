@@ -244,16 +244,30 @@ namespace Zonk.Presentation
             if (_smoke == null || _camera == null)
                 return;
 
+            var left = _wristLeft != null ? WristInSmoke(_wristLeft) : _sentLeft;
+            var right = _wristRight != null ? WristInSmoke(_wristRight) : _sentRight;
+            var look = _head.localRotation * Vector3.forward;
+            var eyes = new Vector4(look.x * _lookAmount, look.y * _lookAmount, 0f, 0f);
+
+            // Руки и голова чаще стоят: блок свойств уходит в материал только когда что-то сдвинулось.
+            if (_sent && left == _sentLeft && right == _sentRight && eyes == _sentEyes)
+                return;
+
+            _sent = true;
+            _sentLeft = left;
+            _sentRight = right;
+            _sentEyes = eyes;
             _smoke.GetPropertyBlock(_block);
             if (_wristLeft != null)
-                _block.SetVector(WristLeftId, WristInSmoke(_wristLeft));
+                _block.SetVector(WristLeftId, left);
             if (_wristRight != null)
-                _block.SetVector(WristRightId, WristInSmoke(_wristRight));
-
-            var look = _head.localRotation * Vector3.forward;
-            _block.SetVector(EyeShiftId, new Vector4(look.x * _lookAmount, look.y * _lookAmount, 0f, 0f));
+                _block.SetVector(WristRightId, right);
+            _block.SetVector(EyeShiftId, eyes);
             _smoke.SetPropertyBlock(_block);
         }
+
+        private bool _sent;
+        private Vector4 _sentLeft, _sentRight, _sentEyes;
 
         private Vector4 WristInSmoke(HandView hand)
         {

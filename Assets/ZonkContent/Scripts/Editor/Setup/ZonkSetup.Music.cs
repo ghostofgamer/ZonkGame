@@ -145,14 +145,13 @@ namespace Zonk.Editor.Setup
             ("env_attic", "amb_attic", 1f),
             ("env_basement", "amb_basement", 1f),
             ("env_home", "amb_home", 1f),
-            ("env_home_midnight", "amb_home", 1f),
+            ("env_home_midnight", "amb_home_midnight", 1f),   // очаг и ливень по окну: у полуночи гроза без дождя-частиц
         };
 
-        /// <summary>Профиль света с дождём -> шум дождя: корабль — палуба (ровный), полночь дома — окно и крыша.</summary>
+        /// <summary>Профиль света с дождём (RainEffect) -> шум дождя: корабль — палуба, ровный дождь.</summary>
         private static readonly (string Profile, string File)[] RainDefaults =
         {
             ("Lighting_Ship", "amb_rain_ship"),
-            ("Lighting_HomeMidnight", "amb_rain_home"),
         };
 
         private const string DefaultRain = "amb_rain_ship";

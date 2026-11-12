@@ -132,7 +132,8 @@ namespace Zonk.Progress
                     data.FairZonks[rolledDice]++;
             }
 
-            _saves.RequestSave();
+            // Без сохранения на каждом броске: статистика партии уходит в облако вместе с итогом (RecordMatch),
+            // при сворачивании вкладки несохранённое пишет SaveStore.
         }
 
         public void RecordKeep(ScoreResult score, bool hotDice)
@@ -149,7 +150,6 @@ namespace Zonk.Progress
                     data.Combos[kind]++;
             }
 
-            _saves.RequestSave();
         }
 
         public void RecordBank(int banked)
@@ -158,7 +158,6 @@ namespace Zonk.Progress
             data.Banks++;
             data.PointsBanked += Math.Max(0, banked);
             data.BestTurn = Math.Max(data.BestTurn, banked);
-            _saves.RequestSave();
         }
 
         public void RecordMatch(string mode, bool won, bool surrendered, bool vsBoss, IReadOnlyList<DieConfig> dice, float seconds)
