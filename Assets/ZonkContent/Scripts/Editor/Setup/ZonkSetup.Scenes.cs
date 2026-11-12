@@ -121,8 +121,14 @@ namespace Zonk.Editor.Setup
             var music = musicGo.AddComponent<MusicPlayer>();
             music.EditorSetup(musicA, musicB, stage);
 
+            // Фон окружения локации: тот же плеер петель, третий источник — дорожка поверх (дождь грозы).
+            var ambienceGo = new GameObject("Ambience");
+            var ambience = ambienceGo.AddComponent<MusicPlayer>();
+            ambience.EditorSetup(MusicSource(ambienceGo), MusicSource(ambienceGo), stage, LoopChannel.Ambience,
+                MusicSource(ambienceGo));
+
             var sound = soundGo.AddComponent<SoundPlayer>();
-            sound.EditorSetup(source, music);
+            sound.EditorSetup(source, music, ambience);
 
             // Свет и атмосфера по профилю локации. Постобработка (Volume) выключена, пока профиль её не включит
             // на подходящем уровне качества: для телефонов и браузера она дорогая.
@@ -144,7 +150,9 @@ namespace Zonk.Editor.Setup
             tableLight.shadows = LightShadows.None;
             tableLight.intensity = 0f;
             tableLight.enabled = false;
-            new GameObject("Lighting").AddComponent<LightingDirector>().EditorSetup(sun, rig.Camera, volume, stage, sound, tableLight);
+            var lighting = new GameObject("Lighting").AddComponent<LightingDirector>();
+            lighting.EditorSetup(sun, rig.Camera, volume, stage, sound, tableLight);
+            lighting.EditorSetupAmbience(ambience);
 
             var canvas = AddScaledCanvas(new GameObject("UI"));
             var eventSystem = new GameObject("EventSystem");

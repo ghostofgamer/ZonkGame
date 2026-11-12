@@ -17,6 +17,9 @@ namespace Zonk.Configs
         public QualityTier Tier;
         public SoundPlayer Sound;
 
+        /// <summary>Фон окружения: дорожка поверх него (шум дождя) — PlayOverlay. Может быть null.</summary>
+        public MusicPlayer Ambience;
+
         /// <summary>Вспышка света поверх профиля: цвет, сила, длительность (сек).</summary>
         public Func<Color, float, float, CancellationToken, UniTask> Flash;
 
@@ -59,10 +62,56 @@ namespace Zonk.Configs
 
         public Vector3 CameraOffset = new Vector3(0f, 1.5f, 2.5f);
 
+        [Tooltip("Шум дождя (Addressables): грузится, пока идёт дождь, играет поверх фона окружения. Пусто — без звука")]
+        public UnityEngine.AddressableAssets.AssetReferenceT<AudioClip> Sound;
+
+        [Tooltip("Громкость шума дождя относительно фона окружения")]
+        [Range(0f, 1f)] public float SoundVolume = 0.8f;
+
         public override async UniTask RunAsync(AtmosphereContext context, CancellationToken ct)
         {
+            var handle = default(UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle<AudioClip>);
+            if (context.Ambience != null && Sound != null && Sound.RuntimeKeyIsValid())
+            {
+                try
+                {
+                    handle = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<AudioClip>(Sound.RuntimeKey);
+                    context.Ambience.PlayOverlay(await handle.ToUniTask(cancellationToken: ct), SoundVolume);
+                }
+                catch (OperationCanceledException)
+                {
+                    LightningEffect.Release(handle);
+                    return;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"[Atmosphere] Rain sound failed to load: {e.Message}");
+                    LightningEffect.Release(handle);
+                    handle = default;
+                }
+            }
+
+            try
+            {
+                await ShowAsync(context, ct);
+            }
+            finally
+            {
+                if (handle.IsValid())
+                {
+                    context.Ambience.StopOverlay();
+                    LightningEffect.Release(handle);
+                }
+            }
+        }
+
+        private async UniTask ShowAsync(AtmosphereContext context, CancellationToken ct)
+        {
             if (Prefab == null || context.Camera == null)
+            {
+                await UniTask.WaitUntilCanceled(ct).SuppressCancellationThrow();
                 return;
+            }
 
             var instance = Object.Instantiate(Prefab, context.Camera.transform, false);
             instance.transform.localPosition = CameraOffset;
@@ -165,7 +214,7 @@ namespace Zonk.Configs
             }
         }
 
-        private static void Release(UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle<AudioClip> handle)
+        public static void Release(UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle<AudioClip> handle)
         {
             if (handle.IsValid())
                 UnityEngine.AddressableAssets.Addressables.Release(handle);

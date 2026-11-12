@@ -52,6 +52,9 @@ namespace Zonk.Presentation
         [Tooltip("Фоновая музыка: приглушается на время звуков с SoundConfig.Entry.MusicDuck < 1. Пусто — не приглушать")]
         [SerializeField] private MusicPlayer _music;
 
+        [Tooltip("Фон окружения: приглушается вместе с музыкой. Пусто — не приглушать")]
+        [SerializeField] private MusicPlayer _ambience;
+
         private readonly Dictionary<Sfx, AudioClip> _clips = new Dictionary<Sfx, AudioClip>();
         private readonly Dictionary<Sfx, float> _lastPlayed = new Dictionary<Sfx, float>();
         private readonly Dictionary<Sfx, int> _lastClip = new Dictionary<Sfx, int>();
@@ -70,10 +73,11 @@ namespace Zonk.Presentation
         }
 
 #if UNITY_EDITOR
-        public void EditorSetup(AudioSource source, MusicPlayer music = null)
+        public void EditorSetup(AudioSource source, MusicPlayer music = null, MusicPlayer ambience = null)
         {
             _source = source;
             _music = music;
+            _ambience = ambience;
         }
 #endif
 
@@ -101,8 +105,8 @@ namespace Zonk.Presentation
             _lastPlayed[sound] = now;
             _source.pitch = pitch * (1f + Random.Range(-pitchJitter, pitchJitter));
             _source.PlayOneShot(clip, volume * user);
-            if (_music != null && entry != null && entry.MusicDuck < 1f)
-                _music.Duck(entry.MusicDuck, clip.length);
+            if (entry != null && entry.MusicDuck < 1f)
+                DuckLoops(entry.MusicDuck, clip.length);
         }
 
         /// <summary>
@@ -117,8 +121,17 @@ namespace Zonk.Presentation
 
             _source.pitch = pitch;
             _source.PlayOneShot(clip, volume * user);
-            if (_music != null && musicDuck < 1f)
-                _music.Duck(musicDuck, clip.length);
+            if (musicDuck < 1f)
+                DuckLoops(musicDuck, clip.length);
+        }
+
+        /// <summary>Музыка и фон окружения тише на время важного звука.</summary>
+        private void DuckLoops(float level, float hold)
+        {
+            if (_music != null)
+                _music.Duck(level, hold);
+            if (_ambience != null)
+                _ambience.Duck(level, hold);
         }
 
         /// <summary>Громкость ползунка «Звуки» по кривой SoundConfig.VolumeCurve; 0 — звуки выключены.</summary>

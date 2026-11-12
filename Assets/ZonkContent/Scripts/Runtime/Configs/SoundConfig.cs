@@ -44,6 +44,9 @@ namespace Zonk.Configs
         [Tooltip("Общая громкость музыки: тише звуков, чтобы не мешала")]
         [Range(0f, 1f)] public float MusicVolume = 0.45f;
 
+        [Tooltip("Общая громкость фона окружения (очаг, волны, птицы, дождь): тише музыки. Ползунок — тот же, «Музыка»")]
+        [Range(0f, 1f)] public float AmbienceVolume = 0.3f;
+
         [Tooltip("Переход между треками при смене локации (секунды)")]
         [Range(0f, 5f)] public float MusicCrossfade = 1.5f;
 

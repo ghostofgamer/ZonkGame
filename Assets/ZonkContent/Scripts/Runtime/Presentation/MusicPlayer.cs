@@ -10,6 +10,13 @@ using Zonk.Progress;
 
 namespace Zonk.Presentation
 {
+    /// <summary>Что играет плеер петель локации: музыку или фон окружения.</summary>
+    public enum LoopChannel
+    {
+        Music,
+        Ambience,
+    }
+
     /// <summary>
     /// Фоновая музыка локации. Трек — у предмета локации (PrefabPayload.Music); когда стол надевает предмет слота,
     /// задающего освещение (локация: экипировка, примерка в магазине, локация главы), играет его трек. Меню и партия
@@ -20,6 +27,10 @@ namespace Zonk.Presentation
     /// Приглушение под звук (Зонк, победа) — Duck из SoundPlayer по SoundConfig.Entry.MusicDuck.
     /// Пауза на время рекламы и при свёрнутой вкладке — AudioListener.pause (AdPauseController), здесь ничего не нужно.
     ///
+    /// Тот же плеер играет фон окружения (канал Ambience: PrefabPayload.Ambience, громкость SoundConfig.AmbienceVolume,
+    /// ползунок — «Музыка»): второй компонент на объекте Ambience. У фона есть дорожка поверх петли (PlayOverlay):
+    /// шум дождя, пока идёт гроза (RainEffect).
+    ///
     /// Производительность: Update — только арифметика громкости, без выделений; загрузка — по смене локации.
     /// </summary>
     public sealed class MusicPlayer : MonoBehaviour
@@ -27,6 +38,12 @@ namespace Zonk.Presentation
         [SerializeField] private AudioSource _a;
         [SerializeField] private AudioSource _b;
         [SerializeField] private CosmeticStage _stage;
+
+        [Tooltip("Музыка или фон окружения")]
+        [SerializeField] private LoopChannel _channel = LoopChannel.Music;
+
+        [Tooltip("Дорожка поверх петли (дождь грозы). Только у фона; пусто — без неё")]
+        [SerializeField] private AudioSource _overlay;
 
         private sealed class Track
         {
@@ -98,11 +115,14 @@ namespace Zonk.Presentation
         }
 
 #if UNITY_EDITOR
-        public void EditorSetup(AudioSource a, AudioSource b, CosmeticStage stage)
+        public void EditorSetup(AudioSource a, AudioSource b, CosmeticStage stage, LoopChannel channel = LoopChannel.Music,
+            AudioSource overlay = null)
         {
             _a = a;
             _b = b;
             _stage = stage;
+            _channel = channel;
+            _overlay = overlay;
         }
 #endif
 
@@ -142,6 +162,36 @@ namespace Zonk.Presentation
         {
             Unload(_current);
             Unload(_previous);
+            StopOverlay();
+        }
+
+        // Дорожка поверх петли (дождь): клип грузит и отпускает тот, кто её включил (эффект грозы).
+        private float _overlayVolume;
+        private float _overlayFade;
+
+        /// <summary>Включить дорожку поверх петли (дождь): нарастает за время перехода, громкость — как у петли.</summary>
+        public void PlayOverlay(AudioClip clip, float volume)
+        {
+            if (_overlay == null || clip == null)
+                return;
+
+            _overlay.clip = clip;
+            _overlay.loop = true;
+            _overlay.volume = 0f;
+            _overlayVolume = volume;
+            _overlayFade = 0f;
+            _overlay.Play();
+        }
+
+        /// <summary>Выключить дорожку сразу: её клип сейчас выгрузят.</summary>
+        public void StopOverlay()
+        {
+            if (_overlay == null)
+                return;
+
+            _overlay.Stop();
+            _overlay.clip = null;
+            _overlayFade = 0f;
         }
 
         // Ползунок «Музыка» по кривой громкости: читается при смене настроек, не каждый кадр.
@@ -149,7 +199,9 @@ namespace Zonk.Presentation
 
         private bool MusicOn => _user > 0f;
 
-        private float Master => (_config != null ? _config.MusicVolume : 0.45f) * _user;
+        private float Master => (_channel == LoopChannel.Ambience
+            ? (_config != null ? _config.AmbienceVolume : 0.3f)
+            : (_config != null ? _config.MusicVolume : 0.45f)) * _user;
 
         private void ReadUserVolume()
         {
@@ -169,8 +221,17 @@ namespace Zonk.Presentation
                 return;
 
             var payload = item.Payload as PrefabPayload;
-            _wanted = payload != null && payload.HasMusic ? payload.Music : null;
-            _wantedVolume = payload != null ? payload.MusicVolume : 1f;
+            if (_channel == LoopChannel.Ambience)
+            {
+                _wanted = payload != null && payload.HasAmbience ? payload.Ambience : null;
+                _wantedVolume = payload != null ? payload.AmbienceVolume : 1f;
+            }
+            else
+            {
+                _wanted = payload != null && payload.HasMusic ? payload.Music : null;
+                _wantedVolume = payload != null ? payload.MusicVolume : 1f;
+            }
+
             Refresh();
         }
 
@@ -233,7 +294,7 @@ namespace Zonk.Presentation
             catch (Exception e)
             {
                 // Нет сборки Addressables или битая ссылка: без музыки, игра идёт дальше.
-                Debug.LogError($"[Music] Track {key} failed to load: {e.Message}");
+                Debug.LogError($"[{_channel}] Track {key} failed to load: {e.Message}");
                 if (handle.IsValid())
                     Addressables.Release(handle);
                 if (request == _request)
@@ -264,6 +325,9 @@ namespace Zonk.Presentation
             _current.Source.loop = true;
             _current.Source.volume = 0f;
             _current.Source.Play();
+            // Фон — петля по кругу: каждый вход в локацию с нового места, повтор рисунка (треск, чайки) не так заметен.
+            if (_channel == LoopChannel.Ambience && clip.length > 1f)
+                _current.Source.time = UnityEngine.Random.Range(0f, clip.length * 0.95f);
         }
 
         private float Crossfade => _config != null ? _config.MusicCrossfade : 1.5f;
@@ -345,6 +409,13 @@ namespace Zonk.Presentation
                     Unload(_previous);
                 else
                     _previous.Source.volume = master * _previous.Volume * _previous.Fade;
+            }
+
+            if (_overlay != null && _overlay.clip != null)
+            {
+                var fade = Crossfade;
+                _overlayFade = Mathf.Min(1f, _overlayFade + (fade > 0f ? dt / fade : 1f));
+                _overlay.volume = master * _overlayVolume * _overlayFade;
             }
         }
     }

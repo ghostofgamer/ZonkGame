@@ -44,6 +44,15 @@ namespace Zonk.Configs
 
         /// <summary>Есть ссылка на трек.</summary>
         public bool HasMusic => Music != null && Music.RuntimeKeyIsValid();
+
+        [Tooltip("Фон окружения локации: тихая петля (очаг, волны, птицы), грузится с локацией. Пусто — без фона")]
+        public UnityEngine.AddressableAssets.AssetReferenceT<AudioClip> Ambience;
+
+        [Tooltip("Громкость фона этой локации (общая — SoundConfig.AmbienceVolume)")]
+        [Range(0f, 1f)] public float AmbienceVolume = 1f;
+
+        /// <summary>Есть ссылка на фон окружения.</summary>
+        public bool HasAmbience => Ambience != null && Ambience.RuntimeKeyIsValid();
     }
 
     /// <summary>Только материал (текстура, цвет) на базовой модели слота.</summary>

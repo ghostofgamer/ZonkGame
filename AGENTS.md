@@ -201,6 +201,8 @@ Tools/Audio/       звуки: синтез и подготовка кандид
 важный звук — `SoundConfig.Entry.MusicDuck`, общие числа музыки — `SoundConfig`. Кандидаты — `Tools/Audio/listen_music.html`.
 Громкость — ползунки «Звуки» и «Музыка» (`IGameSettings.SoundVolume`/`MusicVolume`, `Parts/VolumeSlider`, `UiWindow.BindVolume`), выключателей нет (0 — выключено),
 группы громкости — в коде (`SoundPlayer`, `MusicPlayer`), не AudioMixer: в WebGL его нет. Новый звук мимо `SoundPlayer` не заводить.
+Фон окружения — петля у локации (`PrefabPayload.Ambience`, синтез `zonk_ambience.py`, файлы `Art/Audio/Ambience`, канал
+`LoopChannel.Ambience` того же `MusicPlayer`); дорожка поверх фона (дождь) — `MusicPlayer.PlayOverlay` из эффекта.
 Длинный звук одной локации (гром) — ссылкой Addressables в её эффекте (`LightningEffect.Thunder`), не в `SoundConfig`.
 В путях ассетов Addressables нет квадратных скобок (`[Lite]`): в редакторе они читаются как вложенный ассет и загрузка падает.
 Генератор, ставящий в окно больше одного поля: все поля через один `SerializedObject` (`EditWindowPrefab` пишет одно поле — второе, выставленное мимо него, затрётся).

@@ -121,6 +121,114 @@ namespace Zonk.Editor.Setup
                 Debug.Log($"[Zonk] Music assigned to locations: {assigned}");
 
             MoveThunderToStorms(sound, settings, group);
+            BuildAmbience(settings, group);
+        }
+
+        // ---------- Фон окружения ----------
+
+        /// <summary>Фон окружения: выбранные автором петли (zonk_ambience.py, страница listen_ambience.html).</summary>
+        public const string AmbienceFolder = Root + "/Art/Audio/Ambience";
+
+        /// <summary>
+        /// ID локации -> петля в Art/Audio/Ambience (без .wav) и громкость. Выбор автора 12.11: таверна — очаг и бурчание
+        /// разговоров, корабль — волны и редкий скрип, пляж — прибой и чайки, сад — ручей, птицы, лягушка, чердак — ветер
+        /// и скрип балок, подвал — гул, капли, крыса, дом — очаг (часы — нет). Ночные: таверна и закат — со сверчками.
+        /// </summary>
+        private static readonly (string Location, string File, float Volume)[] AmbienceDefaults =
+        {
+            ("env_tavern", "amb_tavern", 1f),
+            ("env_tavern_night", "amb_tavern_night", 1f),
+            ("env_ship", "amb_ship", 1f),
+            ("env_beach", "amb_beach", 1f),
+            ("env_beach_sunset", "amb_beach_sunset", 1f),
+            ("env_garden", "amb_garden", 1f),
+            ("env_attic", "amb_attic", 1f),
+            ("env_basement", "amb_basement", 1f),
+            ("env_home", "amb_home", 1f),
+            ("env_home_midnight", "amb_home", 1f),
+        };
+
+        /// <summary>Профиль света с дождём -> шум дождя: корабль — палуба (ровный), полночь дома — окно и крыша.</summary>
+        private static readonly (string Profile, string File)[] RainDefaults =
+        {
+            ("Lighting_Ship", "amb_rain_ship"),
+            ("Lighting_HomeMidnight", "amb_rain_home"),
+        };
+
+        private const string DefaultRain = "amb_rain_ship";
+
+        /// <summary>
+        /// Петли фона — у локаций (PrefabPayload.Ambience), шум дождя — у дождя грозы (RainEffect.Sound). Ставится, только
+        /// если там пусто. Каждая петля — свой пакет Addressables (группа Zonk Audio), импорт как у музыки (моно, Streaming).
+        /// </summary>
+        private static void BuildAmbience(
+            UnityEditor.AddressableAssets.Settings.AddressableAssetSettings settings,
+            UnityEditor.AddressableAssets.Settings.AddressableAssetGroup group)
+        {
+            var assigned = 0;
+            foreach (var item in FindAll<CosmeticItemConfig>(ConfigsFolder))
+            {
+                if (!(item.Payload is PrefabPayload payload) || payload.HasAmbience)
+                    continue;
+
+                var row = System.Array.FindIndex(AmbienceDefaults, r => r.Location == item.Id);
+                if (row < 0)
+                    continue;
+
+                var guid = AmbienceAsset(AmbienceDefaults[row].File, settings, group);
+                if (guid == null)
+                    continue;
+
+                payload.Ambience = new AssetReferenceT<AudioClip>(guid);
+                payload.AmbienceVolume = AmbienceDefaults[row].Volume;
+                EditorUtility.SetDirty(item);
+                assigned++;
+            }
+
+            foreach (var profile in FindAll<LightingProfileConfig>(ConfigsFolder))
+            {
+                if (profile.Effects == null)
+                    continue;
+
+                foreach (var effect in profile.Effects)
+                {
+                    if (!(effect is RainEffect rain) || (rain.Sound != null && rain.Sound.RuntimeKeyIsValid()))
+                        continue;
+
+                    var row = System.Array.FindIndex(RainDefaults, r => r.Profile == profile.name);
+                    var guid = AmbienceAsset(row >= 0 ? RainDefaults[row].File : DefaultRain, settings, group);
+                    if (guid == null)
+                        continue;
+
+                    rain.Sound = new AssetReferenceT<AudioClip>(guid);
+                    EditorUtility.SetDirty(profile);
+                    assigned++;
+                }
+            }
+
+            if (assigned > 0)
+                Debug.Log($"[Zonk] Ambience assigned: {assigned}");
+        }
+
+        /// <summary>Петля фона: настройки импорта, пакет Addressables; GUID или null (файла нет — предупреждение).</summary>
+        private static string AmbienceAsset(string file,
+            UnityEditor.AddressableAssets.Settings.AddressableAssetSettings settings,
+            UnityEditor.AddressableAssets.Settings.AddressableAssetGroup group)
+        {
+            var path = AmbienceFolder + "/" + file + ".wav";
+            var guid = AssetDatabase.AssetPathToGUID(path);
+            if (string.IsNullOrEmpty(guid) || AssetDatabase.LoadAssetAtPath<AudioClip>(path) == null)
+            {
+                Debug.LogWarning($"[Zonk] Ambience file missing: {path} (Tools/Audio/zonk_ambience.py --pick)");
+                return null;
+            }
+
+            if (AssetImporter.GetAtPath(path) is AudioImporter importer && ZonkMusicImport.Apply(importer))
+                importer.SaveAndReimport();
+
+            var entry = settings.CreateOrMoveEntry(guid, group, false, false);
+            entry.address = "ambience/" + file;
+            return guid;
         }
 
         /// <summary>

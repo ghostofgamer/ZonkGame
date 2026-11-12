@@ -27,6 +27,9 @@ namespace Zonk.Presentation
         [SerializeField] private CosmeticStage _stage;
         [SerializeField] private SoundPlayer _sound;
 
+        [Tooltip("Фон окружения: эффекты кладут поверх него свои дорожки (шум дождя). Пусто — без них")]
+        [SerializeField] private MusicPlayer _ambience;
+
         [Tooltip("Прожектор над столом (профиль локации: TableLight). Пусто — без пятна")]
         [SerializeField] private Light _tableLight;
 
@@ -63,6 +66,11 @@ namespace Zonk.Presentation
         private Color _bakedDarken;
 
 #if UNITY_EDITOR
+        public void EditorSetupAmbience(MusicPlayer ambience)
+        {
+            _ambience = ambience;
+        }
+
         public void EditorSetup(Light sun, Camera camera, Volume volume, CosmeticStage stage, SoundPlayer sound, Light tableLight = null)
         {
             _tableLight = tableLight;
@@ -192,7 +200,7 @@ namespace Zonk.Presentation
             _effectsCts = new CancellationTokenSource();
             var context = new AtmosphereContext
             {
-                Camera = _camera, Tier = tier, Sound = _sound, Flash = FlashAsync,
+                Camera = _camera, Tier = tier, Sound = _sound, Ambience = _ambience, Flash = FlashAsync,
                 SwayLamp = SwayLamp, Lights = _lights, FlickerTableLight = FlickerTableLight,
             };
             foreach (var effect in profile.Effects)
