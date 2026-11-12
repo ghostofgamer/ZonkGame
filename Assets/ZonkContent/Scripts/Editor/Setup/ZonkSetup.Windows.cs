@@ -399,6 +399,7 @@ namespace Zonk.Editor.Setup
             stakeList.name = "StakeOptions";
             Width(stakeList, -1, 1);
             var stakeTemplate = ButtonView("StakeTemplate", stakeList, 22, _ui.Palette.ButtonMuted);
+            var venue = VenueButton(stakeRow);
 
             var buttons = Row(column, 24);
             Height(buttons, 84);
@@ -409,7 +410,26 @@ namespace Zonk.Editor.Setup
             var window = root.gameObject.AddComponent<CampaignWindow>();
             window.EditorSetup(previous, next, chapterTitle, listContent, null, info, myDiceLabel, myDice, back, play, presets,
                 stakeLabel, stakeList, stakeTemplate, portrait, OpponentRowPart(), conditions, StarConditionRowPart(), conditionsTitle);
+            window.EditorSetupVenue(venue);
             return window;
+        }
+
+        /// <summary>Кнопка «Где играть» (CampaignVenue) справа в строке ставки окна кампании.</summary>
+        private static UiButtonView VenueButton(Transform stakeRow)
+        {
+            var venue = ButtonView("Venue", stakeRow, 22, _ui.Palette.Button);
+            Width(venue, 460, 0);
+            return venue;
+        }
+
+        /// <summary>Готовое окно кампании (до 12.11): кнопка «Где играть» в строку ставки.</summary>
+        private static void AddVenueToCampaign()
+        {
+            EditWindowPrefab<CampaignWindow>("CampaignWindow", "_venue", (root, window) =>
+            {
+                var stakeRow = FindDeep(root, "Stake");
+                return stakeRow != null ? VenueButton(stakeRow) : null;
+            });
         }
 
         private static ShopWindow BuildShop(RectTransform root)

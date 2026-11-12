@@ -15,6 +15,9 @@ namespace Zonk.Progress
         /// <summary>Громкость музыки 0…1 (ползунок). 0 — музыка выключена (Music = false).</summary>
         float MusicVolume { get; set; }
 
+        /// <summary>Где проходят партии кампании: боссы у себя, все у нас или все у них.</summary>
+        CampaignVenue CampaignVenue { get; set; }
+
         /// <summary>Множитель скорости анимаций: 1 или 2.</summary>
         int Speed { get; set; }
 
@@ -93,6 +96,18 @@ namespace Zonk.Progress
         private const float Silent = 0.001f;
 
         private static float Clamp(float value) => value < 0f ? 0f : value > 1f ? 1f : value;
+
+        public CampaignVenue CampaignVenue
+        {
+            get => Data.CampaignVenue >= 0 && Data.CampaignVenue < CampaignVenues.Count
+                ? (CampaignVenue)Data.CampaignVenue
+                : CampaignVenue.BossesAtHome;
+            set
+            {
+                Data.CampaignVenue = (int)value;
+                Saved();
+            }
+        }
 
         public int Speed
         {

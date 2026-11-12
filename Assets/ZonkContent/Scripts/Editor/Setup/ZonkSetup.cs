@@ -130,6 +130,7 @@ namespace Zonk.Editor.Setup
             SlimPostProcessData();
             AddTalentsToWindows();
             UpgradeVolumeSliders();
+            AddVenueToCampaign();
             AddLevelsToProfile();
             ApplyComicSkin();
             SlimPrimitiveMeshes();

@@ -267,6 +267,9 @@ namespace Zonk.Progress
         public float SoundVolume = 1f;
         public float MusicVolume = 1f;
 
+        /// <summary>Где проходят партии кампании (CampaignVenue числом). Новое поле: старое сохранение читает 0 — по умолчанию.</summary>
+        public int CampaignVenue;
+
         /// <summary>Скорость анимаций: 1 = обычная, 2 = быстрая.</summary>
         public int Speed = 1;
 

@@ -45,6 +45,9 @@ namespace Zonk.UI.Windows
 
         [SerializeField] private UiButtonView _play;
 
+        [Tooltip("Где проходят партии: боссы у себя / все у нас / все у них (по кругу). Пусто — кнопки нет, по умолчанию")]
+        [SerializeField] private UiButtonView _venue;
+
         private readonly Choice<OpponentConfig> _choice = new Choice<OpponentConfig>();
         private ICampaignProgress _progress;
         private GameConfig _config;
@@ -59,9 +62,13 @@ namespace Zonk.UI.Windows
         /// <summary>Ставка монетами на партию (0 — без ставки). Списывается при начале партии.</summary>
         public int Stake { get; private set; }
 
+        private IGameSettings _settings;
+
         [Zenject.Inject]
-        public void Construct(IDieMastery mastery, IWallet wallet, IInventory inventory, [Zenject.InjectOptional] ITalents talents)
+        public void Construct(IDieMastery mastery, IWallet wallet, IInventory inventory, [Zenject.InjectOptional] ITalents talents,
+            [Zenject.InjectOptional] IGameSettings settings)
         {
+            _settings = settings;
             _talents = talents;
             _inventory = inventory;
             _mastery = mastery;
@@ -74,6 +81,11 @@ namespace Zonk.UI.Windows
         public bool EditDiceRequested { get; private set; }
 
 #if UNITY_EDITOR
+        public void EditorSetupVenue(UiButtonView venue)
+        {
+            _venue = venue;
+        }
+
         public void EditorSetup(UiButtonView previousChapter, UiButtonView nextChapter, TMP_Text chapterTitle,
             RectTransform opponentList, UiButtonView opponentTemplate, TMP_Text info, TMP_Text myDiceLabel, DiceLoadoutView myDice,
             UiButtonView back, UiButtonView play, DicePresetsView presets, TMP_Text stakeLabel, RectTransform stakeList,
@@ -120,6 +132,41 @@ namespace Zonk.UI.Windows
                 if (_selected != null)
                     _choice.Set(_selected);
             });
+            if (_venue != null)
+                _venue.OnClick(NextVenue);
+        }
+
+        private CampaignVenue Venue => _settings != null ? _settings.CampaignVenue : CampaignVenue.BossesAtHome;
+
+        /// <summary>Следующий режим «Где играть» по кругу; описание соперника пересобирается (строка «где пройдёт партия»).</summary>
+        private void NextVenue()
+        {
+            if (_settings == null)
+                return;
+
+            _settings.CampaignVenue = (CampaignVenue)(((int)_settings.CampaignVenue + 1) % CampaignVenues.Count);
+            RefreshVenue();
+            if (_selected != null)
+                Select(_selected);
+        }
+
+        private void RefreshVenue()
+        {
+            if (_venue == null)
+                return;
+
+            _venue.gameObject.SetActive(_settings != null);
+            _venue.SetText(T(CampaignVenues.Key(Venue)));
+        }
+
+        /// <summary>Где пройдёт партия с соперником: «Логово: Корабль» (локация главы) или «Ваша локация».</summary>
+        private string VenueLine(OpponentConfig opponent)
+        {
+            var environment = Chapter != null ? Chapter.Environment : null;
+            if (environment == null || !CampaignVenues.UsesChapterLocation(Venue, CampaignVenues.IsBoss(opponent)))
+                return T("campaign.where.ours");
+
+            return T(CampaignVenues.IsBoss(opponent) ? "campaign.where.lair" : "campaign.where.chapter", T(environment.NameKey));
         }
 
         public void Setup(ICampaignProgress progress, GameConfig config, ILoadout loadout, List<DieConfig> ownedDice)
@@ -135,6 +182,7 @@ namespace Zonk.UI.Windows
                 _editDice.SetText(T("dice.edit"));
             ShowDice(loadout, config, ownedDice);
             BuildStakes();
+            RefreshVenue();
             if (_presets != null)
                 _presets.Setup(Localization, loadout, () => ShowDice(loadout, config, ownedDice));
 
@@ -464,6 +512,7 @@ namespace Zonk.UI.Windows
 
             var target = TargetOf(opponent);
             text += T("campaign.target", target);
+            text += "\n" + VenueLine(opponent);
 
             // Звёзды: что нужно для каждой; полученные — золотые.
             var mask = _progress.GetStarMask(opponent);

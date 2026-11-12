@@ -586,12 +586,15 @@ namespace Zonk.Table
         private readonly ITalents _talents;
         private readonly IUiService _ui;
         private readonly Zonk.Analytics.GameAnalytics _analytics;
+        private readonly IGameSettings _settings;
 
         public CampaignState(UiKit kit, TableView table, ICampaignProgress progress, IWallet wallet, GameConfig config,
             ILoadout loadout, OwnedContent owned, ModeMatch match, MatchAftermath aftermath, StageDresser dresser,
             IUiService ui, RewardGranter granter, PlayerStats stats, EnergyGate energy,
-            [Zenject.InjectOptional] ITalents talents, [Zenject.InjectOptional] Zonk.Analytics.GameAnalytics analytics = null)
+            [Zenject.InjectOptional] ITalents talents, [Zenject.InjectOptional] Zonk.Analytics.GameAnalytics analytics = null,
+            [Zenject.InjectOptional] IGameSettings settings = null)
         {
+            _settings = settings;
             _analytics = analytics;
             _talents = talents;
             _energy = energy;
@@ -679,8 +682,11 @@ namespace Zonk.Table
             ModeMatchResult result;
             try
             {
-                // Локация главы — до партии: стаканы и свет партии уже в ней.
-                await _dresser.OverrideAsync(chapter.Environment, ct);
+                // Локация главы — до партии: стаканы и свет партии уже в ней. Где играть — выбор игрока (CampaignVenue):
+                // по умолчанию босс на своей территории, обычные соперники — в локации игрока (она уже стоит).
+                var venue = _settings != null ? _settings.CampaignVenue : CampaignVenue.BossesAtHome;
+                if (CampaignVenues.UsesChapterLocation(venue, CampaignVenues.IsBoss(opponent)))
+                    await _dresser.OverrideAsync(chapter.Environment, ct);
                 result = await _match.PlayAsync(new ModeMatchSetup
                 {
                     Mode = TableStateIds.Campaign,
