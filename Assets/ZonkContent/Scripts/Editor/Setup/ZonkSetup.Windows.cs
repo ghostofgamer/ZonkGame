@@ -766,10 +766,30 @@ namespace Zonk.Editor.Setup
             buttons.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
             var back = ButtonView("Back", buttons, 30, _ui.Palette.ButtonMuted);
             Width(back, 360, 0);
+            var login = LoginButton(buttons);
 
             var window = root.gameObject.AddComponent<LeaderboardWindow>();
             window.EditorSetup(title, tabs, tabTemplate, status, listContent, null, me, back, LeaderboardRowPart());
+            window.EditorSetupLogin(login);
             return window;
+        }
+
+        /// <summary>Кнопка «Войти, чтобы попасть в таблицу» в нижнем ряду окна рекордов (рядом с «Назад»).</summary>
+        private static UiButtonView LoginButton(Transform buttons)
+        {
+            var login = ButtonView("Login", buttons, 26, _ui.Palette.ButtonAccent);
+            Width(login, 560, 0);
+            return login;
+        }
+
+        /// <summary>Готовое окно рекордов (до 12.11): кнопка входа в нижний ряд.</summary>
+        private static void AddLoginToLeaderboard()
+        {
+            EditWindowPrefab<LeaderboardWindow>("LeaderboardWindow", "_login", (root, window) =>
+            {
+                var back = FindDeep(root, "Back");
+                return back != null ? LoginButton(back.parent) : null;
+            });
         }
 
         /// <summary>Строка задания: слева текст, полоса прогресса и награда, справа «Забрать» и «Заменить».</summary>

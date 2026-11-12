@@ -32,6 +32,9 @@ namespace Zonk.UI.Windows
         [SerializeField] private TMP_Text _me;
         [SerializeField] private UiButtonView _back;
 
+        [Tooltip("«Войти, чтобы попасть в таблицу»: видна анониму там, где таблицы есть (Яндекс). Пусто — кнопки нет")]
+        [SerializeField] private UiButtonView _login;
+
         protected override UiButtonView BackButton => _back;
 
 
@@ -41,9 +44,17 @@ namespace Zonk.UI.Windows
         private ILeaderboardService _leaderboards;
         private PlayerStats _stats;
         private List<LeaderboardConfig> _boards;
+        private LeaderboardConfig _shown;
         private CancellationTokenSource _loadCts;
+        private IPlatformService _platform;
+        private bool _loggingIn;
 
 #if UNITY_EDITOR
+        public void EditorSetupLogin(UiButtonView login)
+        {
+            _login = login;
+        }
+
         public void EditorSetup(TMP_Text title, RectTransform tabs, UiButtonView tabTemplate, TMP_Text status, RectTransform list,
             TMP_Text rowTemplate, TMP_Text me, UiButtonView back, LeaderboardRowView rowPrefab)
         {
@@ -60,8 +71,10 @@ namespace Zonk.UI.Windows
 #endif
 
         [Inject]
-        public void Construct(ContentDatabase content, ILeaderboardService leaderboards, PlayerStats stats)
+        public void Construct(ContentDatabase content, ILeaderboardService leaderboards, PlayerStats stats,
+            [InjectOptional] IPlatformService platform)
         {
+            _platform = platform;
             _content = content;
             _leaderboards = leaderboards;
             _stats = stats;
@@ -74,6 +87,50 @@ namespace Zonk.UI.Windows
             if (_rowTemplate != null)
                 _rowTemplate.gameObject.SetActive(false);
             _back.OnClick(RequestClose);
+            if (_login != null)
+                _login.OnClick(() => LoginAsync(this.GetCancellationTokenOnDestroy()).Forget());
+        }
+
+        /// <summary>Аноним видит таблицу, но записывать в неё может только вошедший игрок (Яндекс): предложить вход.</summary>
+        private bool NeedsLogin => _platform != null && _leaderboards != null && _leaderboards.IsAvailable && !_platform.IsAuthorized;
+
+        private void RefreshLogin()
+        {
+            if (_login == null)
+                return;
+
+            _login.gameObject.SetActive(NeedsLogin);
+            _login.SetText(T("leaderboard.login"));
+            _login.Interactable = !_loggingIn;
+        }
+
+        /// <summary>Вход в аккаунт площадки: после входа результаты из очереди уходят в таблицы, таблица перечитывается.</summary>
+        private async UniTaskVoid LoginAsync(CancellationToken ct)
+        {
+            if (_loggingIn || _platform == null)
+                return;
+
+            _loggingIn = true;
+            RefreshLogin();
+            try
+            {
+                if (!await _platform.AuthorizeAsync(ct))
+                    return;
+
+                await _stats.SubmitAsync(ct);
+                if (_shown != null)
+                    Show(_shown);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            finally
+            {
+                _loggingIn = false;
+                if (this != null)
+                    RefreshLogin();
+            }
         }
 
         private void OnDestroy()
@@ -86,6 +143,7 @@ namespace Zonk.UI.Windows
         {
             _title.text = T("leaderboard.title");
             _back.SetText(T("ui.back"));
+            RefreshLogin();
 
             _boards = _content.All<LeaderboardConfig>();
             _boards.Sort((a, b) => a.Order.CompareTo(b.Order));
@@ -109,6 +167,7 @@ namespace Zonk.UI.Windows
 
         private void Show(LeaderboardConfig board)
         {
+            _shown = board;
             for (var i = 0; i < _tabButtons.Count; i++)
                 _tabButtons[i].SetColor(_boards[i] == board ? UiColors.ButtonAccent : UiColors.ButtonMuted);
 

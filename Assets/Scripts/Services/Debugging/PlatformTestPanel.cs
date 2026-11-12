@@ -566,8 +566,8 @@ namespace Base.Services.Debugging
         private async UniTask SubmitScore()
         {
             var score = UnityEngine.Random.Range(1000, 15000);
-            await _leaderboards.SubmitScoreAsync(LeaderboardId, score);
-            Log($"submitted score {score}");
+            var ok = await _leaderboards.SubmitScoreAsync(LeaderboardId, score);
+            Log(ok ? $"submitted score {score}" : $"score {score} not submitted (not authorized or unavailable)");
         }
 
         private async UniTask GetTop()

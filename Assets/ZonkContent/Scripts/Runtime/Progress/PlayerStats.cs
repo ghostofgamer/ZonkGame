@@ -74,7 +74,7 @@ namespace Zonk.Progress
         }
 
         /// <summary>Отправить в таблицы то, что выросло с прошлой отправки.</summary>
-        public async UniTaskVoid SubmitAsync(CancellationToken ct)
+        public async UniTask SubmitAsync(CancellationToken ct)
         {
             if (!_leaderboards.IsAvailable)
                 return;
@@ -92,7 +92,10 @@ namespace Zonk.Progress
 
                 try
                 {
-                    await _leaderboards.SubmitScoreAsync(board.TechnicalName, value, ct);
+                    // Не записано (игрок не вошёл, ошибка сети): результат остаётся в очереди — уйдёт после входа
+                    // или при следующей отправке.
+                    if (!await _leaderboards.SubmitScoreAsync(board.TechnicalName, value, ct))
+                        continue;
                     if (sent == null)
                         data.Submitted.Add(sent = new SubmittedScore { Id = board.Id });
                     sent.Value = value;

@@ -131,6 +131,7 @@ namespace Zonk.Editor.Setup
             AddTalentsToWindows();
             UpgradeVolumeSliders();
             AddVenueToCampaign();
+            AddLoginToLeaderboard();
             AddLevelsToProfile();
             ApplyComicSkin();
             SlimPrimitiveMeshes();
