@@ -86,6 +86,11 @@ namespace Zonk.Table
 
             while (true)
             {
+                // Забег с 0 сердец: проигрыш записан, а до конца забега не дошло (игру закрыли на итогах или вопросе
+                // о рекламе). Доиграть начатое: продолжить за рекламу, если можно, иначе забег окончен (тест автора 13.11).
+                if (_run.IsActive && _run.Hearts <= 0 && !await TryReviveAsync(ct))
+                    await EndRunAsync(ct);
+
                 var choice = await ShowLobbyAsync(ct);
                 if (choice == ChallengeChoice.Back)
                     return TableStateIds.Menu;

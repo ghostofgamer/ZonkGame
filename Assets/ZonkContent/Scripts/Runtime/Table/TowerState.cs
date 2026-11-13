@@ -73,6 +73,14 @@ namespace Zonk.Table
 
             while (true)
             {
+                // Попытка с 0 сердец (игру закрыли на итогах или вопросе о рекламе): продолжить за рекламу, если можно,
+                // иначе попытка окончена — следующая с рубежа (тест автора 13.11).
+                if (_tower.IsActive && _tower.Hearts <= 0 && !await TryReviveAsync(ct))
+                {
+                    _tower.EndAttempt();
+                    await Toast.ShowAsync(_kit, _table.UiRoot, T("tower.attemptOver", _tower.Checkpoint + 1), UiColors.Gold, 1.6f, ct);
+                }
+
                 var choice = await ShowLobbyAsync(ct);
                 if (choice == ChallengeChoice.Back)
                     return TableStateIds.Menu;
