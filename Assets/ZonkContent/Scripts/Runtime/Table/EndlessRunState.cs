@@ -564,15 +564,16 @@ namespace Zonk.Table
         }
 
         /// <summary>
-        /// Белое слово на полосе цвета тактики с отступами с обеих сторон. TMP рисует mark поверх текста, поэтому полоса
-        /// полупрозрачная: тёмная непрозрачная гасила слово (снимок прогона 13.11).
+        /// Тактика — само слово цветом тактики, без подложки: полоса поверх белых букв выглядела «цветным квадратиком на
+        /// словах» (тест автора 13.11). Цвет чуть светлее палитры, тёмный контур шрифта карточки держит его на любом фоне.
         /// </summary>
         private static void Plaque(StringBuilder text, string word, Color color)
         {
-            color.a = 0.7f;
-            text.Append("<size=72%><mark=#").Append(ColorUtility.ToHtmlStringRGBA(color)).Append(" padding=\"20,20,6,6\"> ")
-                .Append(word.ToUpperInvariant()).Append(" </mark></size>");
+            color = Color.Lerp(color, Color.white, 0.25f);
+            text.Append("<size=78%><color=#").Append(ColorUtility.ToHtmlStringRGB(color)).Append('>')
+                .Append(word.ToUpperInvariant()).Append("</color></size>");
         }
+
         /// <summary>Текст по ключу: «@ключ» в значениях — тоже текст, дроби — с запятой (кроме английского).</summary>
         private string Format(string key, object[] args)
         {

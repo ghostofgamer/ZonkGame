@@ -65,6 +65,9 @@ namespace Zonk.Presentation
         private const int Attempts = 10;
         private const float FlatTolerance = 0.985f;
 
+        /// <summary>Вес вылетевшей за лоток кости при выборе лучшей попытки (кость на ребре — 1).</summary>
+        private const int EscapePenalty = 100;
+
         private static readonly int MaxFrames = Mathf.CeilToInt(MaxDuration / FrameTime);
 
         private readonly DiceTrayView _tray;
@@ -75,6 +78,10 @@ namespace Zonk.Presentation
         private Scene _scene;
         private PhysicsScene _physics;
         private PhysicsMaterial _material;
+
+        /// <summary>На сколько метров выше стенок лотка в сцене расчёта идут продолжения стенок и крышка.</summary>
+        private const float FenceHeight = 3f;
+        private const float FenceThickness = 0.1f;
 
         public DiceRollSimulator(DiceTrayView tray)
         {
@@ -187,10 +194,13 @@ namespace Zonk.Presentation
                 var position = positions[i][frames - 1];
                 recording.UpAxes[i] = DieFaces.UpAxis(rotation);
 
-                // Вне лотка, на ребре или на другой кости (центр выше лежащей кости).
+                // Вне лотка, на ребре или на другой кости (центр выше лежащей кости). Вылет за лоток — тяжелее всего:
+                // такую попытку берём, только если других нет (раньше вылет весил как кость на ребре).
                 var flat = Vector3.Dot(rotation * recording.UpAxes[i], Vector3.up) >= FlatTolerance;
                 var onFloor = position.y <= _tray.RestHeight + size * 0.25f;
-                if (!_tray.Contains(position) || !flat || !onFloor)
+                if (!_tray.Contains(position))
+                    problems += EscapePenalty;
+                else if (!flat || !onFloor)
                     problems++;
             }
 
@@ -211,10 +221,26 @@ namespace Zonk.Presentation
                     bounceCombine = PhysicsMaterialCombine.Average,
                 };
 
+                var bounds = new Bounds();
+                var hasBounds = false;
                 foreach (var source in _tray.Colliders)
                 {
                     if (source == null)
                         continue;
+
+                    // Границы лотка по углам коробок коллайдеров (работает и с выключенными коллайдерами).
+                    var half = source.size * 0.5f;
+                    for (var corner = 0; corner < 8; corner++)
+                    {
+                        var local = source.center + new Vector3((corner & 1) == 0 ? -half.x : half.x,
+                            (corner & 2) == 0 ? -half.y : half.y, (corner & 4) == 0 ? -half.z : half.z);
+                        var world = source.transform.TransformPoint(local);
+                        if (hasBounds)
+                            bounds.Encapsulate(world);
+                        else
+                            bounds = new Bounds(world, Vector3.zero);
+                        hasBounds = true;
+                    }
 
                     var copy = new GameObject("Tray_" + source.name);
                     SceneManager.MoveGameObjectToScene(copy, _scene);
@@ -225,6 +251,12 @@ namespace Zonk.Presentation
                     collider.size = source.size;
                     collider.sharedMaterial = _material;
                 }
+
+                // Стенки продолжаются на FenceHeight вверх и закрыты крышкой — только в сцене расчёта. Кость при самом
+                // сильном броске подскакивает примерно на метр, так что обычный бросок их не задевает; они лишь не дают
+                // кости перелететь стенку (раньше она падала за стол без пола и улетала далеко — тест автора 13.11).
+                if (hasBounds)
+                    BuildCage(bounds);
             }
 
             while (_bodies.Count < count)
@@ -244,6 +276,38 @@ namespace Zonk.Presentation
                 _bodies.Add(body);
                 _colliders.Add(collider);
             }
+        }
+
+        /// <summary>
+        /// Продолжения четырёх стенок от верха лотка на FenceHeight вверх (по внешнему краю коробки лотка) и крышка над ними.
+        /// Лоток в сцене стоит без поворота по сторонам (генератор), поэтому границы — по осям мира.
+        /// </summary>
+        private void BuildCage(Bounds bounds)
+        {
+            var bottom = bounds.max.y - FenceThickness;
+            var top = bounds.max.y + FenceHeight;
+            var height = top - bottom;
+            var midY = (top + bottom) * 0.5f;
+            var c = bounds.center;
+            var sx = bounds.size.x;
+            var sz = bounds.size.z;
+            var t = FenceThickness;
+
+            CageBox("Fence_Left", new Vector3(bounds.min.x - t * 0.5f, midY, c.z), new Vector3(t, height, sz + t * 2f));
+            CageBox("Fence_Right", new Vector3(bounds.max.x + t * 0.5f, midY, c.z), new Vector3(t, height, sz + t * 2f));
+            CageBox("Fence_Front", new Vector3(c.x, midY, bounds.min.z - t * 0.5f), new Vector3(sx + t * 2f, height, t));
+            CageBox("Fence_Back", new Vector3(c.x, midY, bounds.max.z + t * 0.5f), new Vector3(sx + t * 2f, height, t));
+            CageBox("Lid", new Vector3(c.x, top + t * 0.5f, c.z), new Vector3(sx + t * 2f, t, sz + t * 2f));
+        }
+
+        private void CageBox(string name, Vector3 position, Vector3 size)
+        {
+            var box = new GameObject("Tray_" + name);
+            SceneManager.MoveGameObjectToScene(box, _scene);
+            box.transform.position = position;
+            var collider = box.AddComponent<BoxCollider>();
+            collider.size = size;
+            collider.sharedMaterial = _material;
         }
 
         public void Dispose()

@@ -411,7 +411,16 @@ namespace Zonk.MatchFlow
                     hud.Refresh(match);
                     _reactions.Fire(player, MatchEventType.SelfZonk, MatchEventType.OtherZonk);
                     hud.SetHot(false);
-                    var caption = roll.TurnEnd.Penalty > 0 ? _kit.T("match.penalty", roll.TurnEnd.Penalty) : null;
+                    // Под «ЗОНК!» — что ещё случилось со счётом: страховка (находка забега) оставила часть хода, штраф снял.
+                    // Без подписи страховки очки появлялись молча («откуда 37?» — тест автора 13.11).
+                    string caption = null;
+                    if (roll.TurnEnd.Saved > 0)
+                        caption = _kit.T("match.insured", roll.TurnEnd.Saved);
+                    if (roll.TurnEnd.Penalty > 0)
+                    {
+                        var penalty = _kit.T("match.penalty", roll.TurnEnd.Penalty);
+                        caption = caption == null ? penalty : caption + " · " + penalty;
+                    }
                     var burst = hud.BurstAsync(_kit.T("match.zonk"), caption, UiColors.Bad, false, 0.7f, ct);
                     await _presenter.PlayZonkAsync(player, ct);
                     await burst;

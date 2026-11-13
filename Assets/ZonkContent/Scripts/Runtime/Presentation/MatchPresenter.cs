@@ -576,6 +576,10 @@ namespace Zonk.Presentation
 
             if (!tray.IsOnFloor(start, margin))
                 start = Vector3.Lerp(start, new Vector3(center.x, start.y, center.z), 0.5f);
+            // Кость упала далеко за лотком: и полпути до центра — вне лотка, кольца поиска лоток не задели бы, и кость
+            // оставалась за столом (тест автора 13.11). Тогда ищем от центра.
+            if (!tray.IsOnFloor(start, margin))
+                start = new Vector3(center.x, start.y, center.z);
 
             for (var radius = 0f; radius <= maxRadius; radius += step)
             {
