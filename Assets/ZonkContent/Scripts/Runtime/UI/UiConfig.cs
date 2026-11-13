@@ -37,6 +37,32 @@ namespace Zonk.UI
 
         [Tooltip("Кнопка «Забрать очки»: должна явно отличаться от «Бросить»")]
         public Color Bank = new Color(0.2f, 0.62f, 0.34f, 1f);
+
+        [Header("Значки режимов (сердца, щиты, спасения, жетоны)")]
+        public Color Heart = new Color(0.93f, 0.25f, 0.27f, 1f);
+        [Tooltip("Потраченное сердце")]
+        public Color HeartLost = new Color(0.42f, 0.39f, 0.36f, 1f);
+        public Color Shield = new Color(0.45f, 0.72f, 1f, 1f);
+        public Color Save = new Color(1f, 0.55f, 0.25f, 1f);
+        public Color Token = new Color(1f, 0.82f, 0.35f, 1f);
+
+        [Header("Тактики находок забега: плашка на карточке")]
+        public Color TacticRisky = new Color(0.9f, 0.3f, 0.25f, 1f);
+        public Color TacticCareful = new Color(0.3f, 0.55f, 0.95f, 1f);
+        public Color TacticDice = new Color(0.78f, 0.62f, 0.4f, 1f);
+        public Color TacticLucky = new Color(0.35f, 0.75f, 0.4f, 1f);
+
+        public Color TacticColor(Zonk.Configs.RunTactic tactic)
+        {
+            switch (tactic)
+            {
+                case Zonk.Configs.RunTactic.Risky: return TacticRisky;
+                case Zonk.Configs.RunTactic.Careful: return TacticCareful;
+                case Zonk.Configs.RunTactic.Dice: return TacticDice;
+                case Zonk.Configs.RunTactic.Lucky: return TacticLucky;
+                default: return TextMuted;
+            }
+        }
     }
 
     /// <summary>
@@ -65,6 +91,9 @@ namespace Zonk.UI
 
         [Tooltip("Крупная надпись на подложке (Parts/LabelPlate): читается на любом фоне. Пусто — надпись без подложки")]
         public Views.UiLabelPlate ToastPlatePrefab;
+
+        [Tooltip("Эмблема проигрыша в режимах с сердцами (Parts/LossEmblem): сердце раскалывается, щит трескается. Пусто — без неё")]
+        public Views.LossEmblemView LossEmblemPrefab;
 
         [Tooltip("Очки над отложенными костями. Пусто — надпись собирается кодом")]
         public TMP_Text PopupPrefab;
@@ -126,6 +155,11 @@ namespace Zonk.UI
 
         [Header("Окна-префабы: IUiService находит окно по типу компонента")]
         public List<UiWindow> Windows = new List<UiWindow>();
+
+        [Header("Касания")]
+        [Tooltip("Сколько миллиметров палец должен сдвинуться, чтобы нажатие стало прокруткой списка. " +
+                 "Меньше — на телефоне нажатия кнопок в списках теряются от лёгкого дрожания пальца")]
+        public float DragThresholdMm = 2.5f;
 
         [Header("Экран загрузки")]
         [Tooltip("Ключи подсказок в таблице локализации")]

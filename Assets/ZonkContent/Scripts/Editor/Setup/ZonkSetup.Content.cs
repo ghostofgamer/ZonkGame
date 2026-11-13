@@ -661,11 +661,13 @@ namespace Zonk.Editor.Setup
             BuildCampaignChapters(art);
             BuildPortraits(art);
             LinkDreadPortraits();
+            AssignOpponentCups();
 
             // Режимы-испытания: после грозных боссов (они стражи забега и вершина башни).
             BuildModes(set.Config);
             BuildCoinSprite(set.Ui);
             BuildIconSprites(set.Ui);
+            BuildLossEmblem(set.Ui);
             BuildStarSprites(set.Ui);
             EnsureLanguageFlags(set.Ui);
 

@@ -106,6 +106,8 @@ namespace Zonk.MatchFlow
                 // Модели стаканов — заранее: в партии они ставятся сразу (префабы грузятся по требованию).
                 await _presenter.PreloadCupsAsync(participants, ct);
                 var hud = await _ui.OpenAsync<MatchHudWindow>(ct, w => w.Setup(phrases, participants));
+                // Общие правила партии (башня, забег, боссы) — на столе всю партию, не только в окне перед ней.
+                hud.SetRules(RuleTexts.HasAny(settings.Modifiers) ? RuleTexts.List(settings.Modifiers, _kit.T, _kit.Language) : null);
                 hud.Refresh(match);
 
                 _presenter.PrepareMatch(participants, settings.Seed);

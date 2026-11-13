@@ -55,6 +55,17 @@ namespace Zonk.UI.Windows
         }
 #endif
 
+        [Zenject.Inject]
+        public void Construct(Zonk.Configs.GameConfig config)
+        {
+            // Значки в тексте: сердца, щиты, жетоны (ModeIcons).
+            var ui = config != null ? config.Ui : null;
+            StarsText.Prepare(_title, ui);
+            StarsText.Prepare(_subtitle, ui);
+            if (_optionTemplate != null)
+                StarsText.Prepare(_optionTemplate.Label, ui);
+        }
+
         private void Awake()
         {
             _optionTemplate.gameObject.SetActive(false);

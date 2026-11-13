@@ -442,6 +442,7 @@ namespace Zonk.Editor.Setup
             UpgradeShopTabArrows();
             UpgradeResultsDoubleInRow();
             UpgradeBurstCaptionPlate();
+            UpgradeHudRulesStrip();
         }
 
         private static void SkinPrefab(string path, List<KeyValuePair<Color, Color>> map)

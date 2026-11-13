@@ -42,6 +42,9 @@ namespace Zonk.Configs
         [Tooltip("Картинка сундука в меню и окне открытия")]
         public Sprite Icon;
 
+        [Tooltip("Открытый сундук: окно показывает его, когда приз вылетел. Пусто — остаётся закрытый")]
+        public Sprite OpenIcon;
+
         public List<ChestDrop> Drops = new List<ChestDrop>();
 
         [Tooltip("Вещи, которые могут выпасть")]

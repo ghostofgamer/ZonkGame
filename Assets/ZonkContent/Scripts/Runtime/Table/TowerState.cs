@@ -73,8 +73,13 @@ namespace Zonk.Table
 
             while (true)
             {
-                if (await ShowLobbyAsync(ct) == ChallengeChoice.Back)
+                var choice = await ShowLobbyAsync(ct);
+                if (choice == ChallengeChoice.Back)
                     return TableStateIds.Menu;
+
+                // Повторный подъём, а выше рубежа новые этажи из обновления: сразу к ним, без новой платы.
+                if (choice == ChallengeChoice.Secondary && _tower.CanJumpToNewFloors)
+                    _tower.JumpToNewFloors();
 
                 if (!_tower.IsActive)
                 {
@@ -89,27 +94,46 @@ namespace Zonk.Table
 
         private async UniTask<ChallengeChoice> ShowLobbyAsync(CancellationToken ct)
         {
+            var config = _tower.Config;
+            var every = System.Math.Max(1, config.CheckpointEvery);
+            var hearts = config.HeartsPerAttempt + Talent(TalentEffect.TowerStartHearts);
             var body = new StringBuilder();
-            body.Append(T("tower.about", _tower.FloorCount, _tower.Config.CheckpointEvery, _tower.Config.HeartsPerAttempt)).Append("\n\n");
-            body.Append(T("tower.checkpoint", _tower.Checkpoint, _tower.FloorCount)).Append('\n');
+            body.Append(T("tower.about", _tower.FloorCount, every, hearts)).Append("\n\n");
+
+            // Как устроено — по строке со значком: сердца на отрезок, рубеж, продолжение за рекламу.
+            var heartsLine = new StringBuilder();
+            ModeIcons.AppendHearts(heartsLine, hearts, 0);
+            body.Append(heartsLine).Append(' ').Append(T("tower.rule.hearts", hearts, every)).Append('\n');
+            body.Append(ModeIcons.Tinted(StarsText.Star, UiColors.Gold)).Append(' ').Append(T("tower.rule.checkpoint", every)).Append('\n');
+            if (config.ReviveForAd)
+                body.Append(ModeIcons.Tinted(ModeIcons.Heart, UiColors.Good)).Append(' ').Append(T("tower.rule.revive")).Append('\n');
+
+            body.Append('\n').Append(T("tower.checkpoint", _tower.Checkpoint, _tower.FloorCount)).Append('\n');
             body.Append(T("tower.best", _tower.Best, _tower.FloorCount));
             if (_tower.IsComplete)
-                body.Append("\n\n").Append(T("tower.complete"));
+                body.Append("\n\n").Append(T("tower.complete")).Append('\n').Append(T("tower.moreFloors"));
 
             string primary;
+            string secondary = null;
             if (_tower.IsActive)
             {
-                body.Append("\n\n").Append(T("tower.current", _tower.FloorIndex + 1, _tower.Hearts));
+                body.Append("\n\n").Append(T("tower.currentFloor", _tower.FloorIndex + 1)).Append("  ");
+                ModeIcons.AppendHearts(body, _tower.Hearts, _tower.MaxHearts);
                 primary = T("tower.continue", _tower.FloorIndex + 1);
+                if (_tower.CanJumpToNewFloors)
+                {
+                    body.Append("\n\n").Append(T("tower.newFloors", _tower.Checkpoint + 1));
+                    secondary = T("tower.toNewFloors", _tower.Checkpoint + 1);
+                }
             }
             else
             {
-                var cost = _tower.Config.EnergyCost;
+                var cost = config.EnergyCost;
                 var from = _tower.FloorIndex + 1;
                 primary = cost > 0 ? T("tower.startCost", from, cost) : T("tower.start", from);
             }
 
-            return await ModeWindows.AskAsync(_ui, T("mode.tower"), null, body.ToString(), primary, null, T("ui.back"), ct,
+            return await ModeWindows.AskAsync(_ui, T("mode.tower"), null, body.ToString(), primary, secondary, T("ui.back"), ct,
                 _tutorial, TutorialTrigger.Tower);
         }
 
@@ -158,7 +182,9 @@ namespace Zonk.Table
                     _stats.SubmitAsync(CancellationToken.None).Forget();
                     var notes = new List<string>();
                     if (win.CheckpointReached)
-                        notes.Add(T("tower.checkpointReached", win.Floor));
+                        notes.Add(ModeIcons.Tinted(StarsText.Star, UiColors.Gold) + " " + T("tower.checkpointReached", win.Floor));
+                    if (win.HeartsRefilled)
+                        notes.Add(ModeIcons.Tinted(ModeIcons.Heart, UiColors.Heart) + " " + T("tower.heartsRefilled", _tower.MaxHearts));
                     if (win.TowerCompleted)
                         notes.Add(T("tower.completed"));
 
@@ -170,7 +196,13 @@ namespace Zonk.Table
                 else
                 {
                     var hearts = _tower.OnLoss();
-                    var notes = new List<string> { hearts > 0 ? T("run.heartLost", hearts) : T("run.noHearts") };
+                    await _kit.PlayLossEmblemAsync(_table.UiRoot, hearts > 0 ? UI.Views.LossEmblem.HeartLost : UI.Views.LossEmblem.HeartsOut, ct);
+                    var notes = new List<string>
+                    {
+                        hearts > 0
+                            ? ModeIcons.Tinted(ModeIcons.HeartBroken, UiColors.Heart) + " " + T("run.heartLost", hearts)
+                            : ModeIcons.Tinted(ModeIcons.HeartBroken, UiColors.HeartLost) + " " + T("run.noHearts"),
+                    };
                     var choice = await _aftermath.ShowAsync(result.Outcome, result.Players, null, InterstitialTrigger, hearts > 0, ct,
                         notes: notes, againText: T("run.retry"));
 
@@ -200,8 +232,13 @@ namespace Zonk.Table
             var opponent = floor.Opponent;
             var body = new StringBuilder();
             ModeWindows.AppendOpponent(body, opponent, _kit);
-            body.Append("\n\n").Append(T("run.target", floor.Target));
-            body.Append('\n').Append(T("run.hearts", _tower.Hearts));
+            body.Append("\n\n").Append(T("run.target", floor.Target)).Append('\n');
+            ModeIcons.AppendHearts(body, _tower.Hearts, _tower.MaxHearts);
+            // Сколько до рубежа: там сердца восполнятся.
+            var every = System.Math.Max(1, _tower.Config.CheckpointEvery);
+            var toCheckpoint = every - index % every;
+            if (index + toCheckpoint <= _tower.FloorCount)
+                body.Append("  <size=80%>").Append(T("tower.toCheckpoint", index + toCheckpoint)).Append("</size>");
 
             if (RuleTexts.HasAny(rules))
                 body.Append("\n\n").Append(T("campaign.rules")).Append('\n').Append(RuleTexts.List(rules, T, Language));
@@ -247,7 +284,7 @@ namespace Zonk.Table
                 return true;
             }
 
-            if (!await ModeWindows.TryReviveAsync(_tower.CanRevive, RevivePlacement, _ui, _rewards, _kit, ct))
+            if (!await ModeWindows.TryReviveAsync(_tower.CanRevive, RevivePlacement, _ui, _rewards, _kit, ct, "tower.reviveAsk"))
                 return false;
 
             _tower.Revive();

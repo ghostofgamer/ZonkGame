@@ -44,6 +44,9 @@ namespace Zonk.Table
         public int PlayerZonkSaves;
         public IReadOnlyList<MatchModifier> EnemyModifiers;
 
+        /// <summary>Надпись множителя очков врага на его табличке и в очках хода («×0,97»); пусто — нет.</summary>
+        public string EnemyScoreNote;
+
         /// <summary>Игрок ходит первым (партия обучения). Иначе первый ход случайный.</summary>
         public bool PlayerFirst;
 
@@ -99,6 +102,7 @@ namespace Zonk.Table
             }
 
             var enemy = _participants.Opponent(setup.Opponent, _kit.T(setup.Opponent.NameKey));
+            enemy.ScoreNote = setup.EnemyScoreNote;
             if (setup.EnemyDice != null)
                 enemy.Dice = Resolve(setup.EnemyDice);
             if (setup.EnemyAi != null)
@@ -207,12 +211,12 @@ namespace Zonk.Table
 
         /// <summary>Сердца кончились: спросить и показать рекламу. true — награда получена, режим даёт сердце сам.</summary>
         public static async UniTask<bool> TryReviveAsync(bool canRevive, string placement, IUiService ui, IRewardService rewards,
-            UiKit kit, CancellationToken ct)
+            UiKit kit, CancellationToken ct, string askKey = "run.reviveAsk")
         {
             if (!canRevive || !rewards.CanOffer)
                 return false;
 
-            if (!await ConfirmWindow.AskAsync(ui, kit.T("run.reviveAsk"), ct))
+            if (!await ConfirmWindow.AskAsync(ui, kit.T(askKey), ct))
                 return false;
 
             var result = await rewards.RequestAsync(placement, ct);

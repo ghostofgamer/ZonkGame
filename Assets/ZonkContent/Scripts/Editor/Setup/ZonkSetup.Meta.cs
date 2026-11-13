@@ -32,6 +32,39 @@ namespace Zonk.Editor.Setup
 
         // ---------- Сундук ----------
 
+        /// <summary>
+        /// Свечение за призом: лучи UI_Glow (zonk_ui.py) с медленным качанием и пульсом, а не сплошной квадрат цветом
+        /// (за монетой он читался жёлтым фоном). Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeChestGlow()
+        {
+            var path = Prefabs + "/UI/ChestWindow.prefab";
+            var spritePath = Root + "/Art/Sprites/UI_Glow.png";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null || !File.Exists(spritePath))
+                return;
+
+            var sprite = SpriteAt(spritePath);
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var glow = FindDeep(root.transform, "Glow");
+                var image = glow != null ? glow.GetComponent<Image>() : null;
+                if (image == null || image.sprite != null)
+                    return;
+
+                image.sprite = sprite;
+                image.preserveAspect = true;
+                ((RectTransform)glow).sizeDelta = new Vector2(520f, 520f);
+                if (glow.GetComponent<Zonk.UI.Views.UiSway>() == null)
+                    glow.gameObject.AddComponent<Zonk.UI.Views.UiSway>().EditorSetup(10f, 0f, 0.06f, 0.6f, 0f);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         private static void BuildChest(GameConfig config)
         {
             if (!File.Exists(ChestSpritePath))
@@ -49,8 +82,18 @@ namespace Zonk.Editor.Setup
                 c.Drops.Add(new ChestDrop { Item = true, Rarity = Rarity.Legendary, Weight = 1f, MinCoins = 400, MaxCoins = 600 });
             });
 
-            // Вещи «из сундука» (подсказка hint.chest) — в список выпадения, если их там нет.
+            // Открытый сундук (zonk_ui.py, ChestOpen.png) — окно показывает его после открытия.
             var changed = false;
+            var openPath = Root + "/Art/Sprites/ChestOpen.png";
+            if (chest.OpenIcon == null && File.Exists(openPath))
+            {
+                chest.OpenIcon = LookSprite(openPath);
+                changed = true;
+            }
+
+            UpgradeChestGlow();
+
+            // Вещи «из сундука» (подсказка hint.chest) — в список выпадения, если их там нет.
             foreach (var id in ChestItemIds())
             {
                 var item = AssetDatabase.LoadAssetAtPath<CosmeticItemConfig>(ConfigsFolder + "/Cosmetics/Items/" + id + ".asset");

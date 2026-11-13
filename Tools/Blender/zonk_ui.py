@@ -416,6 +416,143 @@ def chest_icon():
                    (INK, smooth(0, lock + 4)), (gold, smooth(0, lock)), (INK, smooth(0, hole)))
 
 
+# ---------- Монета, энергия, сундук v2 (13.11): 256 px, ровные тона без растра (растр в мелком значке читался грязью) ----------
+
+GOLD_DARK = np.array([0.86, 0.55, 0.08])
+GOLD_LIGHT = np.array([1.0, 0.93, 0.55])
+WOOD = np.array([0.66, 0.38, 0.17])
+WOOD_DARK = np.array([0.47, 0.25, 0.1])
+WOOD_LIGHT = np.array([0.8, 0.5, 0.25])
+WHITE = np.array([1.0, 1.0, 1.0])
+
+
+def coin_icon_v2():
+    """Монета 256×256: толстый контур, тень со сдвигом, тёмный полумесяц справа снизу, ободок, выпуклая звезда, блик-дуга."""
+    size = 256
+    x, y = grid(size, size)
+    cx, cy, r = 122, 122, 104
+    disc = np.hypot(x - cx, y - cy) - r
+    drop = np.hypot(x - cx - 12, y - cy - 12) - r
+    # Тёмный полумесяц: всё, что вне сдвинутого влево-вверх круга.
+    crescent = np.maximum(disc, -(np.hypot(x - cx + 30, y - cy + 30) - r))
+    rim = np.abs(np.hypot(x - cx, y - cy) - 76) - 5
+    star = polygon_sdf(x, y, regular_star(cx, cy + 2, 50, 22))
+    star_shadow = polygon_sdf(x, y, regular_star(cx + 5, cy + 7, 50, 22))
+    angle = np.arctan2(y - cy, x - cx)                                         # блик дугой сверху слева: от −157° до −72°
+    shine = np.maximum(np.maximum(np.abs(np.hypot(x - cx, y - cy) - 87) - 3, (angle + 1.25) * 40), -(angle + 2.75) * 40)
+    sparkle_a = np.hypot(x - 142, y - 37) - 4.5
+    return compose((INK, smooth(0, drop)), (INK, smooth(0, disc)), (GOLD, smooth(-11, disc)),
+                   (GOLD_DARK, smooth(0, np.maximum(crescent, disc + 11))),
+                   (INK, smooth(0, rim)),
+                   (GOLD_DARK, smooth(0, star_shadow)), (INK, smooth(0, star - 0)), (GOLD_LIGHT, smooth(-6, star)),
+                   (WHITE, smooth(0, shine)), (WHITE, smooth(0, sparkle_a)))
+
+
+def energy_icon_v2():
+    """Молния 256×256: зелёная, толстый контур, тень, тёмная правая грань ровным тоном, блик по левой."""
+    size = 256
+    x, y = grid(size, size)
+    k = 4.0
+    bolt = [(37 * k, 3 * k), (12 * k, 36 * k), (28 * k, 36 * k), (21 * k, 61 * k), (52 * k, 23 * k), (35 * k, 23 * k), (45 * k, 3 * k)]
+    shape = polygon_sdf(x, y, np.array(bolt))
+    drop = polygon_sdf(x - 7, y - 7, np.array(bolt))
+    green, green_dark, green_light = np.array([0.36, 0.86, 0.3]), np.array([0.18, 0.6, 0.2]), np.array([0.85, 1.0, 0.7])
+    rgb = np.where((((x - 120) + (y - 128)) > 40)[..., None], green_dark, green)
+    shine = np.minimum(capsule(x, y, 140, 40, 92, 118, 7), capsule(x, y, 108, 168, 100, 196, 6))
+    return compose((INK, smooth(0, drop)), (INK, smooth(0, shape)), (rgb, smooth(-11, shape)),
+                   (green_light, smooth(0, np.maximum(shine, shape + 14))))
+
+
+def _chest_parts(x, y, open_lid):
+    """Общие части сундука: корпус, доски, оковка, уголки, замок. open_lid — крышка откинута назад."""
+    body = rounded_box(x, y, 34, 124, 222, 230, 14)
+    if open_lid:
+        # Откинутая крышка: внутренняя сторона за корпусом, выше и уже.
+        lid = np.maximum(np.hypot((x - 128) / 1.0, (y - 92) * 2.2) - 96, y - 98)
+        lid = np.minimum(lid, rounded_box(x, y, 32, 88, 224, 108, 8))
+    else:
+        lid = np.maximum(np.hypot(x - 128, (y - 128) * 1.45) - 98, y - 128)
+    return body, lid
+
+
+def chest_icon_v2(open_lid=False):
+    """
+    Сундук 256×256: выпуклая крышка, доски тёмными швами, золотая оковка (две полосы и обод), уголки, большой замок;
+    тень правой трети — ровным тоном. Открытый: крышка откинута, внутри золото и свет.
+    """
+    size = 256
+    x, y = grid(size, size)
+    body, lid = _chest_parts(x, y, open_lid)
+    whole = np.minimum(body, lid)
+    drop = np.minimum(rounded_box(x, y, 44, 134, 232, 240, 14), lid + 0)
+    layers = [(INK, smooth(0, np.minimum(drop, whole))), (INK, smooth(0, whole))]
+
+    # Дерево: доски корпуса горизонтально, на крышке — вертикально; правая треть темнее.
+    right = (x > 168)
+    wood = np.where(right[..., None], WOOD_DARK, WOOD)
+    if open_lid:
+        inner_lid = np.where(right[..., None], WOOD_DARK * 0.8, WOOD_DARK)
+        layers.append((inner_lid, smooth(-9, lid)))
+    else:
+        layers.append((wood, smooth(-9, lid)))
+        lid_seams = np.minimum(np.abs(x - 100) - 2.5, np.abs(x - 156) - 2.5)
+        layers.append((INK, smooth(0, np.maximum(lid_seams, lid + 9))))
+        lid_shine = capsule(x, y, 60, 104, 92, 70, 5)
+        layers.append((WOOD_LIGHT, smooth(0, np.maximum(lid_shine, lid + 12))))
+    layers.append((wood, smooth(-9, body)))
+    seams = np.minimum(np.abs(y - 160) - 2.5, np.abs(y - 194) - 2.5)
+    layers.append((INK, smooth(0, np.maximum(seams, body + 9))))
+
+    if open_lid:
+        # Внутри: тёмная щель, горка монет и свет.
+        mouth = np.maximum(np.hypot((x - 128) / 1.0, (y - 126) * 3.2) - 86, -1e3)
+        layers.append((INK, smooth(0, mouth)))
+        pile = np.maximum(np.hypot((x - 128) / 1.0, (y - 128) * 2.0) - 72, y - 128)
+        layers.append((INK, smooth(-0, pile + 0)))
+        layers.append((GOLD, smooth(-5, pile)))
+        for cx_, cy_ in ((98, 112), (128, 104), (156, 114), (114, 120), (142, 122)):
+            coin = np.hypot(x - cx_, (y - cy_) * 1.6) - 13
+            layers.append((INK, smooth(0, coin)))
+            layers.append((GOLD_LIGHT, smooth(-3.5, coin)))
+
+    # Оковка: две вертикальные полосы, обод по краю крышки, уголки снизу.
+    bands = np.minimum(np.abs(x - 72) - 12, np.abs(x - 184) - 12)
+    target = body if open_lid else whole
+    band_mask = np.maximum(bands, target + 4)
+    layers.append((INK, smooth(0, band_mask - 4)))
+    layers.append((np.where(right[..., None], GOLD_DARK, GOLD), smooth(0, band_mask)))
+    rim = rounded_box(x, y, 30, 116, 226, 136, 6)
+    layers.append((INK, smooth(0, rim)))
+    layers.append((np.where(right[..., None], GOLD_DARK, GOLD), smooth(-4.5, rim)))
+    for cx_ in (34, 222):
+        corner = np.maximum(rounded_box(x, y, cx_ - 22, 206, cx_ + 22, 232, 8), body + 0)
+        layers.append((INK, smooth(0, corner - 4)))
+        layers.append((GOLD_DARK if cx_ > 128 else GOLD, smooth(0, corner)))
+
+    # Замок: щит с замочной скважиной.
+    lock = polygon_sdf(x, y, np.array([(104, 122), (152, 122), (152, 160), (128, 182), (104, 160)]))
+    layers.append((INK, smooth(0, lock - 5)))
+    layers.append((GOLD_LIGHT, smooth(0, lock)))
+    hole = np.minimum(np.hypot(x - 128, y - 142) - 7, rounded_box(x, y, 124, 142, 132, 164, 2))
+    if not open_lid:
+        layers.append((INK, smooth(0, hole)))
+    return compose(*layers)
+
+
+def glow_rays():
+    """Лучи за призом 256×256: белые клинья с мягким спадом к краю (цвет — Image.color). Вместо сплошного квадрата."""
+    size = 256
+    x, y = grid(size, size)
+    dx, dy = x - 128, y - 128
+    r = np.hypot(dx, dy) / 128.0
+    angle = np.arctan2(dy, dx)
+    rays = (np.cos(angle * 12) > 0.35).astype(float)
+    fall = np.clip(1.0 - r, 0.0, 1.0) ** 1.4
+    core = np.clip(1.0 - r / 0.45, 0.0, 1.0) ** 2
+    alpha = np.clip(rays * fall * 0.9 + core * 0.8, 0.0, 1.0)
+    return np.dstack([np.ones_like(alpha), np.ones_like(alpha), np.ones_like(alpha), alpha])
+
+
 def level_badge():
     """Медаль уровня 128×128 белая (золото задаёт Image.color): зубчатый край, контур, ободок, растр в тени, тень."""
     size = 128
@@ -760,11 +897,13 @@ def main():
     save("UI_Icon_Plus", plus_icon())            # свободные очки талантов у уровня игрока
     save("Star_Gold", gold_star())
     save("Star_Gray", gray_star())
-    save("Coin", coin_icon())
-    save("Energy", energy_icon())                # значок энергии в кошельке (Parts/Wallet)
+    save("Coin", coin_icon_v2())                 # v2 13.11: 256 px, без растра (старый coin_icon — 64 px, мылился)
+    save("Energy", energy_icon_v2())             # значок энергии в кошельке (Parts/Wallet)
     menu_icons()                                 # значки кнопок меню (Art/Sprites/Menu)
     save("Trophy", trophy_icon())                # белый: цвет редкости задаёт Image.color
-    save("Chest", chest_icon())
+    save("Chest", chest_icon_v2())
+    save("ChestOpen", chest_icon_v2(True))       # окно сундука после открытия (ChestConfig.OpenIcon)
+    save("UI_Glow", glow_rays())                 # лучи за призом сундука (вместо жёлтого квадрата)
     save("UI_Badge_Level", level_badge())       # подложка номера уровня (Parts/PlayerLevel)
     save("UI_Icon_Check", check_badge())         # отметка надетого (Parts/AppearanceCell, Parts/ShopCard)
     save("UI_Frame_Selected", selected_frame())  # обод надетого, 9-slice 44
@@ -774,7 +913,8 @@ def main():
 if __name__ == "__main__" and "--only" in sys.argv:
     # Только названные спрайты (через запятую): остальные не перерисовываются.
     _map = {"Icon_RulesBook": rules_book, "UI_Icon_Close": close_icon, "UI_Icon_Plus": plus_icon, "Star_Gold": gold_star,
-            "Star_Gray": gray_star, "Coin": coin_icon, "Energy": energy_icon, "Trophy": trophy_icon, "Chest": chest_icon, "UI_Badge_Level": level_badge,
+            "Star_Gray": gray_star, "Coin": coin_icon_v2, "Energy": energy_icon_v2, "Trophy": trophy_icon,
+            "Chest": chest_icon_v2, "ChestOpen": lambda: chest_icon_v2(True), "UI_Glow": glow_rays, "UI_Badge_Level": level_badge,
             "UI_Icon_Check": check_badge, "UI_Frame_Selected": selected_frame}
     if "--menu" in sys.argv:
         menu_icons()

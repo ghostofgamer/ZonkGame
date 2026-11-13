@@ -87,6 +87,11 @@ namespace Zonk.Core.Ai
             if (total >= context.TargetScore)
                 return true;
 
+            // Горячие кости: снова все шесть, Зонк с шести костей — около 2%. Забирать тут глупо при любом пороге
+            // (хаотичный ИИ с порогом вразнобой забирал, и это выглядело ошибкой игры).
+            if (diceLeft >= ZonkMatch.DiceCount)
+                return false;
+
             return profile.Risk.ShouldBank(context, turnScore, diceLeft, random);
         }
     }

@@ -46,6 +46,8 @@ namespace Zonk.Editor.Setup
                     Combo("combo.straightLow", 1, 2, 3, 4, 5),
                     Combo("combo.straightHigh", 2, 3, 4, 5, 6),
                     Combo("combo.threePairs", 2, 2, 4, 4, 6, 6),
+                    // Четыре одинаковых + пара тоже три пары (ThreePairsRule.FourAndPairCounts): без примера выглядело ошибкой.
+                    Combo("combo.fourAndPair", 4, 4, 4, 4, 2, 2),
                 };
                 for (var i = 1; i <= 7; i++)
                     b.Pages.Add(new RulesPage { TitleKey = $"rules.p{i}.title", TextKey = $"rules.p{i}.text" });

@@ -25,6 +25,11 @@ namespace Zonk.UI
         public static Color Bad = new Color(0.95f, 0.4f, 0.35f, 1f);
         public static Color Gold = new Color(1f, 0.82f, 0.35f, 1f);
         public static Color Bank = new Color(0.2f, 0.62f, 0.34f, 1f);
+        public static Color Heart = new Color(0.93f, 0.25f, 0.27f, 1f);
+        public static Color HeartLost = new Color(0.42f, 0.39f, 0.36f, 1f);
+        public static Color Shield = new Color(0.45f, 0.72f, 1f, 1f);
+        public static Color Save = new Color(1f, 0.55f, 0.25f, 1f);
+        public static Color Token = new Color(1f, 0.82f, 0.35f, 1f);
 
         public static void Apply(UiPalette palette)
         {
@@ -42,6 +47,11 @@ namespace Zonk.UI
             Bad = palette.Bad;
             Gold = palette.Gold;
             Bank = palette.Bank;
+            Heart = palette.Heart;
+            HeartLost = palette.HeartLost;
+            Shield = palette.Shield;
+            Save = palette.Save;
+            Token = palette.Token;
         }
     }
 
@@ -131,6 +141,9 @@ namespace Zonk.UI
 
         public UiConfig Config { get; }
 
+        /// <summary>Текущий язык (числа с запятой, описания правил).</summary>
+        public string Language => _localization != null ? _localization.Language : "ru";
+
         private TMP_FontAsset Font => Config != null && Config.Font != null ? Config.Font : TMP_Settings.defaultFontAsset;
 
         private TMP_FontAsset BoldFont => Config != null && Config.BoldFont != null ? Config.BoldFont : Font;
@@ -154,6 +167,28 @@ namespace Zonk.UI
             rect.sizeDelta = size;
             rect.anchoredPosition = offset;
             return rect;
+        }
+
+        /// <summary>
+        /// Эмблема проигрыша посреди parent (Parts/LossEmblem): создаётся на один показ и удаляется — событие редкое,
+        /// держать в пуле незачем. Без детали в UiConfig — сразу.
+        /// </summary>
+        public async Cysharp.Threading.Tasks.UniTask PlayLossEmblemAsync(Transform parent, Views.LossEmblem kind,
+            System.Threading.CancellationToken ct)
+        {
+            if (Config == null || Config.LossEmblemPrefab == null || parent == null)
+                return;
+
+            var emblem = UnityEngine.Object.Instantiate(Config.LossEmblemPrefab, parent, false);
+            try
+            {
+                await emblem.PlayAsync(kind, ct);
+            }
+            finally
+            {
+                if (emblem != null)
+                    UnityEngine.Object.Destroy(emblem.gameObject);
+            }
         }
 
         /// <summary>Надпись на подложке для Toast из пула (Parts/LabelPlate). null — детали нет в UiConfig. Вернуть — ReturnToastPlate.</summary>

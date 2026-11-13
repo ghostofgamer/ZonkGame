@@ -35,6 +35,8 @@ namespace Zonk.UI.Views
         private RectTransform _rect;
         private Vector3 _baseScale = Vector3.one;
         private Vector2 _basePosition;
+        private Graphic _hit;
+        private Vector4 _basePadding;
         private bool _captured;
         private bool _drop;
         private bool _pressed;
@@ -148,6 +150,12 @@ namespace Zonk.UI.Views
             _captured = true;
             _baseScale = _rect.localScale;
             _basePosition = _rect.anchoredPosition;
+            // Что ловит касание: картинка корня, иначе цель кнопки. Её область расширяется на время нажатия (Apply).
+            _hit = GetComponent<Graphic>();
+            if (_hit == null && _button != null)
+                _hit = _button.targetGraphic;
+            if (_hit != null)
+                _basePadding = _hit.raycastPadding;
             // В раскладке место задаёт она: сдвиг вниз только у свободной кнопки, иначе раскладка вернёт её рывком.
             _drop = _rect.parent == null || _rect.parent.GetComponent<LayoutGroup>() == null;
         }
@@ -194,6 +202,32 @@ namespace Zonk.UI.Views
             _rect.localScale = _baseScale * scale;
             if (_drop)
                 _rect.anchoredPosition = _basePosition + new Vector2(0f, -_pressedDrop * depth);
+            KeepHitArea(scale, depth);
+        }
+
+        /// <summary>
+        /// Кнопка сжимается и уходит вниз, а касание засчитывается по отпусканию над ней: у края палец оказывался
+        /// уже снаружи — щелчок звучал, нажатие терялось. Поэтому область касания на время нажатия расширяется
+        /// (отрицательный raycastPadding) так, чтобы покрыть место кнопки до нажатия. Видимая кнопка не меняется.
+        /// </summary>
+        private void KeepHitArea(float scale, float depth)
+        {
+            if (_hit == null)
+                return;
+            if (depth <= 0f || scale <= 0f)
+            {
+                _hit.raycastPadding = _basePadding;
+                return;
+            }
+
+            var size = _hit.rectTransform.rect.size;
+            var grow = 1f / scale - 1f;
+            var sideX = size.x * grow;
+            var sideY = size.y * grow;
+            var drop = _drop ? _pressedDrop * depth / Mathf.Max(0.01f, scale * Mathf.Abs(_baseScale.y)) : 0f;
+            // Порядок raycastPadding: слева, снизу, справа, сверху; меньше — шире.
+            _hit.raycastPadding = new Vector4(_basePadding.x - sideX, _basePadding.y - sideY,
+                _basePadding.z - sideX, _basePadding.w - sideY - drop);
         }
     }
 }

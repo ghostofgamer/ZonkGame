@@ -13,6 +13,9 @@ namespace Zonk.Progress
         public bool FirstClear;
         public bool CheckpointReached;
         public bool TowerCompleted;
+
+        /// <summary>Пройден отрезок до рубежа: сердца восполнены (их было меньше полного) или вернулось продолжение за рекламу.</summary>
+        public bool HeartsRefilled;
         public readonly List<Reward> Rewards = new List<Reward>();
     }
 
@@ -55,15 +58,37 @@ namespace Zonk.Progress
         /// <summary>Первое прохождение этажа ещё впереди: за него полная награда.</summary>
         public bool IsFirstClear(int index) => !Data.Cleared.Contains(index);
 
+        /// <summary>Сердец на отрезок до рубежа (с талантами — как при начале попытки).</summary>
+        public int MaxHearts => Data.MaxHearts > 0 ? Data.MaxHearts : Config != null ? Math.Max(1, Config.HeartsPerAttempt) : 1;
+
         /// <summary>Новая попытка с рубежа. extraHearts — сердца сверх обычных (таланты).</summary>
         public void StartAttempt(int extraHearts = 0)
         {
             var data = Data;
             data.Floor = IsComplete ? 0 : Checkpoint;
             data.Active = true;
-            data.Hearts = Math.Max(1, Config.HeartsPerAttempt + Math.Max(0, extraHearts));
+            data.MaxHearts = Math.Max(1, Config.HeartsPerAttempt + Math.Max(0, extraHearts));
+            data.Hearts = data.MaxHearts;
             data.ReviveUsed = false;
             data.FreeRevivesUsed = 0;
+            _saves.RequestSave();
+        }
+
+        /// <summary>
+        /// Повторный подъём, а выше рубежа появились этажи из обновления: можно бросить повтор и сразу идти к новым.
+        /// </summary>
+        public bool CanJumpToNewFloors => IsActive && Data.Floor < Checkpoint && Data.Checkpoint < FloorCount;
+
+        /// <summary>Перейти с повторного подъёма на рубеж (к новым этажам) с полными сердцами, без новой платы.</summary>
+        public void JumpToNewFloors()
+        {
+            if (!CanJumpToNewFloors)
+                return;
+
+            var data = Data;
+            data.Floor = Checkpoint;
+            data.Hearts = MaxHearts;
+            data.ReviveUsed = false;
             _saves.RequestSave();
         }
 
@@ -118,6 +143,13 @@ namespace Zonk.Progress
             {
                 data.Active = false;
                 win.TowerCompleted = true;
+            }
+            else if (data.Floor % every == 0)
+            {
+                // Отрезок пройден (и на повторном подъёме тоже): сердца снова полные, продолжение за рекламу — снова есть.
+                win.HeartsRefilled = data.Hearts < MaxHearts || data.ReviveUsed;
+                data.Hearts = Math.Max(data.Hearts, MaxHearts);
+                data.ReviveUsed = false;
             }
 
             _saves.RequestSave();

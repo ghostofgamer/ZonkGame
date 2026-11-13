@@ -17,7 +17,7 @@ namespace Zonk.UI.Views
     /// «накручивается» — так любая награда (победа, задание, реклама, покупка) видна без кода в месте выдачи.
     /// Звук монет тоже здесь: на прибавке (долетела первая монетка) и на трате.
     /// </summary>
-    public sealed class WalletView : MonoBehaviour
+    public sealed class WalletView : MonoBehaviour, UnityEngine.EventSystems.IPointerClickHandler
     {
         private const float FlightDuration = 0.55f;
         private const float CoinInterval = 0.05f;
@@ -37,6 +37,7 @@ namespace Zonk.UI.Views
         private GameConfig _config;
         private ILocalization _localization;
         private UiKit _kit;
+        private IUiService _ui;
         private CancellationTokenSource _cts;
         private Transform _flightLayer;
 
@@ -61,8 +62,9 @@ namespace Zonk.UI.Views
 
         [Inject]
         public void Construct(IWallet wallet, GameConfig config, ILocalization localization, [InjectOptional] UiKit kit,
-            [InjectOptional] Zonk.Presentation.TableView table)
+            [InjectOptional] Zonk.Presentation.TableView table, [InjectOptional] IUiService ui = null)
         {
+            _ui = ui;
             _wallet = wallet;
             _config = config;
             _localization = localization;
@@ -84,6 +86,70 @@ namespace Zonk.UI.Views
 
         public bool HasIcons => _coinIcon != null && _energyIcon != null;
 #endif
+
+        private void Awake()
+        {
+            // Энергия нажимается: подсказка, как она восстанавливается (OnPointerClick).
+            if (_energyIcon != null)
+                _energyIcon.raycastTarget = true;
+            if (_energy != null)
+                _energy.raycastTarget = true;
+        }
+
+        /// <summary>
+        /// Нажатие на энергию: «восстанавливается до 5, награды сверх — сохраняются». «7» без «/5» иначе похоже на ошибку.
+        /// Редкое действие: строка собирается здесь.
+        /// </summary>
+        public void OnPointerClick(UnityEngine.EventSystems.PointerEventData eventData)
+        {
+            if (_kit == null || _wallet == null || _config == null || _config.Energy == null || _cts == null)
+                return;
+
+            var camera = eventData.pressEventCamera;
+            var onEnergy = (_energyIcon != null &&
+                            RectTransformUtility.RectangleContainsScreenPoint(_energyIcon.rectTransform, eventData.position, camera)) ||
+                           (_energy != null && RectTransformUtility.RectangleContainsScreenPoint(_energy.rectTransform, eventData.position, camera));
+            if (!onEnergy || _flightLayer == null)
+                return;
+
+            var cap = _wallet.CapOf(_config.Energy);
+            var text = _kit.T("ui.energyHelp", cap);
+            if (_ui != null)
+                ShowHelpAsync(text, _cts.Token).Forget();
+            else
+                Toast.ShowAsync(_kit, _flightLayer, text, UiColors.Gold, 2.6f, _cts.Token).Forget();
+        }
+
+        private bool _helpOpen;
+
+        /// <summary>Подсказка окном (ChallengeWindow с одной кнопкой): текст в две строки во всплывашку не влезает.</summary>
+        private async UniTaskVoid ShowHelpAsync(string text, CancellationToken ct)
+        {
+            if (_helpOpen)
+                return;
+
+            _helpOpen = true;
+            try
+            {
+                var window = await _ui.OpenAsync<Zonk.UI.Windows.ChallengeWindow>(ct,
+                    w => w.Setup(_kit.T(_config.Energy.NameKey), null, text, _kit.T("ui.back"), null, null));
+                try
+                {
+                    await window.WaitChoiceAsync(ct);
+                }
+                finally
+                {
+                    await _ui.CloseAsync(window, CancellationToken.None);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                _helpOpen = false;
+            }
+        }
 
         private void OnEnable()
         {

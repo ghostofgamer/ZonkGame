@@ -46,6 +46,26 @@ namespace Zonk.UI
 
         public UiWindow Top => _open.Count > 0 ? _open[_open.Count - 1] : null;
 
+        private bool _dragThresholdSet;
+
+        /// <summary>
+        /// Порог прокрутки в миллиметрах, а не в пикселях: у Unity 10 px, на плотном экране телефона это меньше миллиметра,
+        /// и дрожание пальца превращает нажатие кнопки в списке в прокрутку. Один раз, при первом окне (EventSystem уже есть).
+        /// </summary>
+        private void ApplyDragThreshold()
+        {
+            if (_dragThresholdSet)
+                return;
+            var system = UnityEngine.EventSystems.EventSystem.current;
+            if (system == null || _config == null)
+                return;
+
+            _dragThresholdSet = true;
+            var dpi = Screen.dpi > 0f ? Screen.dpi : 96f;
+            var pixels = Mathf.RoundToInt(_config.DragThresholdMm / 25.4f * dpi);
+            system.pixelDragThreshold = Mathf.Max(system.pixelDragThreshold, pixels);
+        }
+
         public async UniTask<T> OpenAsync<T>(CancellationToken ct, Action<T> setup = null) where T : UiWindow
         {
             var prefab = _config != null ? _config.FindWindow<T>() : null;
@@ -53,6 +73,7 @@ namespace Zonk.UI
                 throw new InvalidOperationException($"Window {typeof(T).Name} is not in UiConfig.Windows: its prefab is missing in Prefabs/UI. " +
                                                     "Run Zonk/Setup/Build Everything (or Zonk/Content/Rebuild UI Windows)");
 
+            ApplyDragThreshold();
             var window = _container.InstantiatePrefabForComponent<T>(prefab, _root);
             window.ApplyDefaults(_config);
             setup?.Invoke(window);

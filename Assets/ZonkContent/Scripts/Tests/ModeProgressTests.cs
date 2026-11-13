@@ -468,6 +468,49 @@ namespace Zonk.Tests
         }
 
         [Test]
+        public void TowerRefillsHeartsAndReviveAtCheckpoint()
+        {
+            var tower = new TowerProgress(_saves, _config);
+            tower.StartAttempt();
+            tower.OnLoss();
+            tower.OnLoss();
+            Assert.IsTrue(tower.CanRevive);
+            tower.Revive();
+            Assert.IsFalse(tower.CanRevive, "revive used for this segment");
+
+            tower.OnWin();
+            var checkpoint = tower.OnWin();
+            Assert.IsTrue(checkpoint.CheckpointReached);
+            Assert.IsTrue(checkpoint.HeartsRefilled);
+            Assert.AreEqual(_tower.HeartsPerAttempt, tower.Hearts, "hearts refill at the checkpoint");
+
+            tower.OnLoss();
+            tower.OnLoss();
+            Assert.IsTrue(tower.CanRevive, "revive is available again in the next segment");
+        }
+
+        [Test]
+        public void TowerReplayCanJumpToNewFloors()
+        {
+            var tower = new TowerProgress(_saves, _config);
+            tower.StartAttempt();
+            for (var i = 0; i < 4; i++)
+                tower.OnWin();
+
+            tower.StartAttempt();
+            tower.OnWin();
+            Assert.IsFalse(tower.CanJumpToNewFloors, "no new floors yet");
+
+            _tower.Floors.Add(new TowerFloor { Opponent = _regular, Target = 3000 });
+            Assert.IsTrue(tower.CanJumpToNewFloors);
+            tower.OnLoss();
+            tower.JumpToNewFloors();
+            Assert.AreEqual(4, tower.FloorIndex);
+            Assert.AreEqual(_tower.HeartsPerAttempt, tower.Hearts);
+            Assert.IsTrue(tower.IsActive);
+        }
+
+        [Test]
         public void TowerContinuesWhenFloorsAreAdded()
         {
             var tower = new TowerProgress(_saves, _config);

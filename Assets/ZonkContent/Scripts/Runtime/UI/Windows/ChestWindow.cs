@@ -104,6 +104,9 @@ namespace Zonk.UI.Windows
             {
                 SetPrize(null, Color.clear);
                 _result.text = string.Empty;
+                // Следующий сундук снова закрыт.
+                if (_config != null && _config.Icon != null)
+                    _chest.sprite = _config.Icon;
 
                 // Тряска: сундук качается всё сильнее, потом замирает. Звук записан под 0.8 с (_shakeDuration по умолчанию).
                 Sound?.Play(Zonk.Presentation.Sfx.ChestShake, 1f, 0f);
@@ -116,6 +119,9 @@ namespace Zonk.UI.Windows
                 if (opening == null)
                     return;
 
+                // Крышка откинута, приз вылетает из сундука.
+                if (_config != null && _config.OpenIcon != null)
+                    _chest.sprite = _config.OpenIcon;
                 ShowPrize(opening.Value);
                 Sound?.Play(Zonk.Presentation.Sfx.ChestOpen, 1f, 0f);
                 var scale = _prize.rectTransform;

@@ -225,6 +225,11 @@ namespace Zonk.Progress
         public int Floor;
 
         public int Hearts;
+
+        /// <summary>Сердец на отрезок до рубежа (с талантами), до них восполняется на рубеже. 0 — старое сохранение: из конфига.</summary>
+        public int MaxHearts;
+
+        /// <summary>Продолжение за рекламу на этом отрезке уже взято (на рубеже снова доступно).</summary>
         public bool ReviveUsed;
 
         /// <summary>Лучший результат: сколько этажей пройдено за всё время.</summary>

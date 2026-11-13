@@ -281,6 +281,27 @@ namespace Zonk.Progress
             result.Add(shop ? RunPath.Shop : RunPath.Rest);
         }
 
+        /// <summary>
+        /// Этаж следующей гарантированной лавки (развилка перед ним; 0 — лавок нет). Привал при полных сердцах тоже
+        /// становится лавкой, так что лавка может прийти и раньше.
+        /// </summary>
+        public int NextShopFloor()
+        {
+            var config = Config;
+            if (config == null || config.CampEvery <= 0)
+                return 0;
+            // Развилка этого этажа ещё впереди — лавка может быть уже на нём.
+            var from = NeedsPath ? Data.Floor : Data.Floor + 1;
+            for (var floor = from; floor <= from + config.CampEvery * 2; floor++)
+            {
+                var step = floor - 1;
+                if (step > 0 && step % config.CampEvery == 0 && (step / config.CampEvery) % 2 == 0)
+                    return floor;
+            }
+
+            return 0;
+        }
+
         /// <summary>Выбрать путь. Привал — сердце сразу, лавка — предложения с ценой (EndlessRunState открывает).</summary>
         public void ChoosePath(RunPath path)
         {

@@ -117,13 +117,15 @@ namespace Zonk.Table
         {
             var body = new StringBuilder();
             body.Append(T("run.about")).Append("\n\n");
+            AppendLegend(body);
+            body.Append("\n\n");
             body.Append(T("run.best", _run.Best)).Append('\n');
             string primary;
             string secondary = null;
             if (_run.IsActive)
             {
                 body.Append('\n').Append(T("run.current", _run.Floor, _run.Hearts)).Append('\n');
-                AppendPerks(body);
+                body.Append(Status());
                 primary = T("run.continue", _run.Floor);
                 secondary = T("run.newRun");
             }
@@ -172,6 +174,7 @@ namespace Zonk.Table
                     SharedRules = floor.SharedRules,
                     PlayerModifiers = floor.PlayerModifiers,
                     EnemyModifiers = floor.EnemyModifiers,
+                    EnemyScoreNote = PowerNote(floor.EnemyPower),
                     PlayerStartScore = floor.PlayerStartScore,
                     PlayerZonkSaves = floor.PlayerZonkSaves,
                 }, ct);
@@ -197,6 +200,7 @@ namespace Zonk.Table
                 else
                 {
                     var loss = _run.OnLoss();
+                    await _kit.PlayLossEmblemAsync(_table.UiRoot, Emblem(loss), ct);
                     var notes = new List<string> { LossNote(loss) };
                     choice = await _aftermath.ShowAsync(result.Outcome, result.Players, null, trigger, loss != RunLoss.Out, ct,
                         notes: notes, againText: T("run.retry"));
@@ -219,18 +223,51 @@ namespace Zonk.Table
             }
         }
 
+        /// <summary>«×0,97» для таблички соперника; ровно ×1 — без надписи.</summary>
+        private string PowerNote(float power)
+        {
+            var rounded = Mathf.Round(power * 100f) / 100f;
+            return Mathf.Approximately(rounded, 1f) ? null : "×" + Number(rounded);
+        }
+
+        private static UI.Views.LossEmblem Emblem(RunLoss loss)
+        {
+            switch (loss)
+            {
+                case RunLoss.Shielded: return UI.Views.LossEmblem.Shielded;
+                case RunLoss.SecondWind: return UI.Views.LossEmblem.SecondWind;
+                case RunLoss.HeartLost: return UI.Views.LossEmblem.HeartLost;
+                default: return UI.Views.LossEmblem.HeartsOut;
+            }
+        }
+
         private string LossNote(RunLoss loss)
         {
             switch (loss)
             {
-                case RunLoss.Shielded: return T("run.shielded", _run.Shields);
-                case RunLoss.SecondWind: return T("run.secondWind");
-                case RunLoss.HeartLost: return T("run.heartLost", _run.Hearts);
-                default: return T("run.noHearts");
+                case RunLoss.Shielded: return ModeIcons.Tinted(ModeIcons.Shield, UiColors.Shield) + " " + T("run.shielded", _run.Shields);
+                case RunLoss.SecondWind: return ModeIcons.Tinted(ModeIcons.Heart, UiColors.Heart) + " " + T("run.secondWind");
+                case RunLoss.HeartLost: return ModeIcons.Tinted(ModeIcons.HeartBroken, UiColors.Heart) + " " + T("run.heartLost", _run.Hearts);
+                default: return ModeIcons.Tinted(ModeIcons.HeartBroken, UiColors.HeartLost) + " " + T("run.noHearts");
             }
         }
 
+        /// <summary>Окно этажа; «Мои находки» открывают список и возвращают к этажу.</summary>
         private async UniTask<ChallengeChoice> ShowFloorAsync(RunFloor floor, CancellationToken ct)
+        {
+            while (true)
+            {
+                var choice = await AskFloorAsync(floor, ct);
+                if (choice != ChallengeChoice.Secondary)
+                    return choice;
+
+                var list = new StringBuilder();
+                AppendPerks(list);
+                await ModeWindows.AskAsync(_ui, T("run.yourPerks"), null, list.ToString(), T("ui.back"), null, null, ct);
+            }
+        }
+
+        private UniTask<ChallengeChoice> AskFloorAsync(RunFloor floor, CancellationToken ct)
         {
             var body = new StringBuilder();
             ModeWindows.AppendOpponent(body, floor.Opponent, _kit);
@@ -238,7 +275,10 @@ namespace Zonk.Table
                 body.Append("\n<color=#").Append(ColorUtility.ToHtmlStringRGB(UiColors.Bad)).Append('>').Append(T("run.eliteFloor")).Append("</color>");
             body.Append("\n\n").Append(T("run.target", floor.Target));
             body.Append('\n').Append(Status());
-            body.Append('\n').Append(T("run.enemyPower", Mathf.RoundToInt(floor.EnemyPower * 100f)));
+            // Сила врага — множитель его очков: без пояснения некруглые очки соперника (97) выглядят ошибкой.
+            var power = Mathf.RoundToInt(floor.EnemyPower * 100f);
+            if (power != 100)
+                body.Append('\n').Append(T("run.enemyPower", power));
             if (floor.PlayerStartScore > 0)
                 body.Append('\n').Append(T("run.headStart", floor.PlayerStartScore));
 
@@ -251,23 +291,63 @@ namespace Zonk.Table
             if (RuleTexts.HasAny(floor.SharedRules))
                 body.Append("\n\n").Append(T("campaign.rules")).Append('\n').Append(RuleTexts.List(floor.SharedRules, T, Language));
 
-            body.Append("\n\n");
-            AppendPerks(body);
+            var shop = _run.NextShopFloor();
+            if (shop > 0)
+                body.Append("\n\n").Append(ModeIcons.Tinted(ModeIcons.Token, UiColors.Token)).Append(' ').Append(T("run.shopAt", shop));
 
             var title = floor.IsGuardian ? T("run.floorGuardian", floor.Floor) : T("run.floor", floor.Floor);
-            return await ModeWindows.AskAsync(_ui, title, floor.Opponent.Portrait, body.ToString(), T("run.fight"), null, T("run.toMenu"), ct);
+            return ModeWindows.AskAsync(_ui, title, floor.Opponent.Portrait, body.ToString(), T("run.fight"), T("run.myPerks"),
+                T("run.toMenu"), ct);
         }
 
-        /// <summary>«Сердца: 3 · Щиты: 1 · Спасения: 2 · Жетоны: 7».</summary>
+        /// <summary>
+        /// Сердца значками, щиты, заряды спасения, жетоны: «❤❤❤  🛡 1  ◎ 2  ◆ 7». Потраченных сердец в забеге не рисуем:
+        /// предел (MaxHearts) выше стартовых, «разбитые» сердца, которых не было, путали бы.
+        /// </summary>
         private string Status()
         {
-            return T("run.status", _run.Hearts, _run.Shields, _run.ZonkSaves, _run.Tokens);
+            var text = new StringBuilder();
+            ModeIcons.AppendHearts(text, _run.Hearts, 0);
+            if (_run.Shields > 0)
+            {
+                text.Append("   ");
+                ModeIcons.AppendShields(text, _run.Shields);
+            }
+
+            if (_run.ZonkSaves > 0)
+            {
+                text.Append("   ");
+                ModeIcons.AppendSaves(text, _run.ZonkSaves);
+            }
+
+            text.Append("   ");
+            ModeIcons.AppendTokens(text, _run.Tokens);
+            return text.ToString();
         }
 
-        /// <summary>Находки игрока: множители, особые кости, взятые находки со стаками.</summary>
+        private string TokensLine()
+        {
+            var text = new StringBuilder();
+            ModeIcons.AppendTokens(text, _run.Tokens);
+            return text.ToString();
+        }
+
+        /// <summary>Что значат значки: сердце, щит, спасение, жетон — по строке с пояснением.</summary>
+        private void AppendLegend(StringBuilder body)
+        {
+            body.Append(ModeIcons.Tinted(ModeIcons.Heart, UiColors.Heart)).Append(' ').Append(T("run.legend.hearts"));
+            body.Append('\n').Append(ModeIcons.Tinted(ModeIcons.Shield, UiColors.Shield)).Append(' ').Append(T("run.legend.shields"));
+            body.Append('\n').Append(ModeIcons.Tinted(ModeIcons.Save, UiColors.Save)).Append(' ').Append(T("run.legend.saves"));
+            body.Append('\n').Append(ModeIcons.Tinted(ModeIcons.Token, UiColors.Token)).Append(' ')
+                .Append(T("run.legend.tokens", _run.Config.CampEvery * 2));
+        }
+
+        /// <summary>Список «Мои находки»: строка состояния, пояснение значков, множители, особые кости, находки со стаками.</summary>
         private void AppendPerks(StringBuilder body)
         {
-            body.Append(T("run.yourPerks"));
+            body.Append(Status()).Append("\n\n");
+            AppendLegend(body);
+            body.Append("\n\n<b>").Append(T("run.yourPerks")).Append("</b>");
             var any = false;
             foreach (var combo in _run.Combos)
             {
@@ -301,7 +381,7 @@ namespace Zonk.Table
             }
 
             if (!any)
-                body.Append("\n• ").Append(T("run.noPerks"));
+                body.Append("\n\n").Append(T("run.noPerks"));
         }
 
         // ---------- Развилка ----------
@@ -355,7 +435,7 @@ namespace Zonk.Table
                     options.Add(new PerkOption(text, RarityColor(entry), _run.Tokens >= offer.Price));
                 }
 
-                var index = await AskAsync(T("run.shop"), T("run.tokens", _run.Tokens), options, new[] { T("run.leaveShop") }, ct);
+                var index = await AskAsync(T("run.shop"), TokensLine(), options, new[] { T("run.leaveShop") }, ct);
                 if (index < 0)
                 {
                     _run.LeaveShop();
@@ -460,14 +540,29 @@ namespace Zonk.Table
 
             var stacks = _run.StacksOf(entry);
             var text = new StringBuilder();
-            text.Append("<b>").Append(T(entry.NameKey)).Append("</b>");
+            text.Append("<b>").Append(T(entry.NameKey)).Append("</b>\n");
+            // Плашки: редкость и тактика — цветной подложкой с отступами с обеих сторон (раньше — серая приписка через точку).
+            Plaque(text, T("run.rarity." + entry.Rarity.ToString().ToLowerInvariant()), _palette.RarityColor(entry.Rarity));
             if (entry.Tactic != RunTactic.General)
-                text.Append(" <size=70%>· ").Append(T("run.tactic." + entry.Tactic.ToString().ToLowerInvariant())).Append("</size>");
+            {
+                text.Append("  ");
+                Plaque(text, T("run.tactic." + entry.Tactic.ToString().ToLowerInvariant()), _palette.TacticColor(entry.Tactic));
+            }
             text.Append("\n<size=75%>").Append(Format(entry.DescriptionKey, entry.Perk.DescriptionArgs(_run.Context, offer.Value, stacks + 1)))
                 .Append("</size>");
             if (stacks > 0)
                 text.Append("\n<size=70%>").Append(T("run.stacked", stacks)).Append("</size>");
             return text.ToString();
+        }
+
+        /// <summary>
+        /// Слово цветом на тёмной подложке (TMP mark) с отступами с обеих сторон. Подложка тёмная, а не цветная:
+        /// сама карточка окрашена редкостью, цветная плашка того же тона на ней пропала бы.
+        /// </summary>
+        private static void Plaque(StringBuilder text, string word, Color color)
+        {
+            text.Append("<size=62%><b><mark=#1A1410D9 padding=\"14,14,4,4\"><color=#").Append(ColorUtility.ToHtmlStringRGB(color))
+                .Append("> ").Append(word.ToUpperInvariant()).Append(" </color></mark></b></size>");
         }
 
         /// <summary>Текст по ключу: «@ключ» в значениях — тоже текст, дроби — с запятой (кроме английского).</summary>
@@ -514,9 +609,18 @@ namespace Zonk.Table
             if (win.NewRecord)
                 notes.Add(T("run.newRecord", win.Floor));
             if (win.HeartsGained > 0)
-                notes.Add(T("run.heartGained", win.HeartsGained));
+                notes.Add(ModeIcons.Tinted(ModeIcons.Heart, UiColors.Heart) + " " + T("run.heartGained", win.HeartsGained));
             if (win.Tokens > 0)
-                notes.Add(T("run.tokensGained", win.Tokens, _run.Tokens));
+            {
+                var token = ModeIcons.Tinted(ModeIcons.Token, UiColors.Token) + " ";
+                notes.Add(token + T("run.tokensGained", win.Tokens, _run.Tokens));
+                // Первые жетоны забега: сразу сказать, зачем они и где тратятся.
+                if (_run.Tokens == win.Tokens)
+                {
+                    var shop = _run.NextShopFloor();
+                    notes.Add(shop > 0 ? T("run.tokensHint", shop) : T("run.legend.tokens", _run.Config.CampEvery * 2));
+                }
+            }
             foreach (var milestone in win.Milestones)
                 notes.Add(T("run.milestone", milestone));
             return notes;

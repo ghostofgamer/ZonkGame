@@ -44,6 +44,10 @@ namespace Zonk.UI.Windows
         [Tooltip("Книжка правил: памятка комбинаций, партия стоит. Пусто — только через паузу")]
         [SerializeField] private Button _rulesButton;
 
+        [Tooltip("Табличка правил партии (башня, забег, боссы), видна всю партию. Пусто — правила только в окне перед партией")]
+        [SerializeField] private GameObject _rulesPlate;
+        [SerializeField] private TMP_Text _rulesText;
+
         [Header("Комикс (детали Parts; в старом префабе пусто — обычные надписи)")]
         [SerializeField] private ComicBurstView _burst;
         [SerializeField] private Image _turnPlate;
@@ -69,6 +73,10 @@ namespace Zonk.UI.Windows
         // Строка цели и очков хода: префикс и суффикс вокруг числа, само число накручивается без сборки строк.
         private int _headTarget = -1;
         private int _headMode = -1;
+        private string _headNote;
+
+        // Надпись множителя очков каждого игрока (MatchParticipant.ScoreNote), null — нет.
+        private readonly string[] _notes = new string[2];
         private string _turnPrefix;
         private string _turnSuffix;
         private readonly CountingNumber _turnScore = new CountingNumber();
@@ -133,6 +141,14 @@ namespace Zonk.UI.Windows
 
         public bool HasRulesButton => _rulesButton != null;
 
+        public bool HasRulesStrip => _rulesPlate != null;
+
+        public void EditorSetupRulesStrip(GameObject plate, TMP_Text text)
+        {
+            _rulesPlate = plate;
+            _rulesText = text;
+        }
+
         public void EditorSetupRules(Button rules)
         {
             _rulesButton = rules;
@@ -194,7 +210,12 @@ namespace Zonk.UI.Windows
             for (var i = 0; i < _players.Length && i < participants.Count; i++)
             {
                 _players[i].SetCounting(_feel.BankCountDuration, _feel.CountPunch, _feel.CountPunchDuration);
-                _players[i].SetPlayer(participants[i].Name, participants[i].Color);
+                // Множитель очков (сила соперника в забеге) — рядом с именем всю партию: некруглые очки не выглядят ошибкой.
+                var note = participants[i].ScoreNote;
+                _notes[i] = string.IsNullOrEmpty(note) ? null : note;
+                var name = _notes[i] == null ? participants[i].Name
+                    : participants[i].Name + " <size=80%><color=#" + ColorUtility.ToHtmlStringRGB(UiColors.Gold) + ">" + note + "</color></size>";
+                _players[i].SetPlayer(name, participants[i].Color);
                 var opponent = participants[i].Opponent;
                 _players[i].SetPortrait(opponent != null ? opponent.Portrait : null, opponent != null && opponent.IsBoss);
                 // Первый человек — игрок аккаунта: его аватар и рамка. Второй за тем же устройством своего облика не имеет.
@@ -206,6 +227,21 @@ namespace Zonk.UI.Windows
                         _players[i].HideAvatar();
                 }
             }
+        }
+
+        /// <summary>
+        /// Правила партии на столе: «Правила:» и строки правил. Пусто — табличка скрыта. Раз на партию.
+        /// Без таблички в префабе (старый или заблокированный) — ничего.
+        /// </summary>
+        public void SetRules(string rules)
+        {
+            if (_rulesPlate == null || _rulesText == null)
+                return;
+
+            var any = !string.IsNullOrEmpty(rules);
+            _rulesPlate.SetActive(any);
+            if (any)
+                _rulesText.text = "<color=#" + ColorUtility.ToHtmlStringRGB(UiColors.Gold) + ">" + T("campaign.rules") + "</color>\n" + rules;
         }
 
         public void Refresh(ZonkMatch match)
@@ -225,9 +261,13 @@ namespace Zonk.UI.Windows
             // Подпись над числом: 0 — очки хода, 1 — последний круг (очки видны и в нём), 2 — партия окончена.
             // Строки собираются только при смене режима.
             var mode = match.Phase == MatchPhase.Finished ? 2 : match.IsFinalRound ? 1 : 0;
-            if (mode != _headMode)
+            // Подпись зависит и от того, кто ходит: у кого множитель очков — «Очки хода ×0,97».
+            var notePlayer = match.CurrentPlayerIndex >= 0 && match.CurrentPlayerIndex < _notes.Length ? match.CurrentPlayerIndex : -1;
+            var note = notePlayer >= 0 ? _notes[notePlayer] : null;
+            if (mode != _headMode || !ReferenceEquals(note, _headNote))
             {
                 _headMode = mode;
+                _headNote = note;
                 if (mode == 2)
                 {
                     _turnScore.Jump(_turnScore.Target);
@@ -237,6 +277,8 @@ namespace Zonk.UI.Windows
                 {
                     NumberTemplate.Split(T("match.turnScore"), out var prefix, out _turnSuffix);
                     var label = mode == 1 ? T("match.finalRound") : prefix.Trim().TrimEnd(':').Trim();
+                    if (note != null)
+                        label += " " + note;
                     _turnPrefix = "<size=52%>" + label + "</size>\n";
                     _turnScore.Jump(match.TurnScore);
                     NumberText.Set(_turn, _turnPrefix, match.TurnScore, _turnSuffix);

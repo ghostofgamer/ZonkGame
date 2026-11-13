@@ -657,6 +657,60 @@ namespace Zonk.Editor.Setup
         }
 
         /// <summary>
+        /// Правила партии на столе (башня, забег, боссы): табличка у левого края под табличкой счёта, видна всю партию.
+        /// Растёт по тексту вниз; без правил скрыта. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeHudRulesStrip()
+        {
+            var path = Prefabs + "/UI/MatchHudWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var window = root.GetComponent<Zonk.UI.Windows.MatchHudWindow>();
+                if (window == null || window.HasRulesStrip)
+                    return;
+
+                var plate = Nest(PlatePart(), root.transform, "RulesPlate");
+                var rect = (RectTransform)plate.transform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+                // Ниже таблички счёта и таблички очков хода (−224 и её 96 по высоте).
+                rect.anchoredPosition = new Vector2(24f, -340f);
+                rect.sizeDelta = new Vector2(420f, 80f);
+                var image = plate.GetComponent<Image>();
+                if (image != null)
+                    image.color = _ui.Palette.Panel;
+
+                var layout = plate.AddComponent<VerticalLayoutGroup>();
+                layout.padding = new RectOffset(24, 28, 12, 18);
+                layout.childAlignment = TextAnchor.UpperLeft;
+                layout.childControlWidth = true;
+                layout.childControlHeight = true;
+                layout.childForceExpandWidth = true;
+                layout.childForceExpandHeight = false;
+                var fitter = plate.AddComponent<ContentSizeFitter>();
+                fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                var group = plate.AddComponent<CanvasGroup>();
+                group.blocksRaycasts = false;
+                group.interactable = false;
+
+                var text = UiText("RulesText", plate.transform, _ui.BoldFont, 24f, _ui.Palette.Text);
+                text.alignment = TextAlignmentOptions.TopLeft;
+                text.textWrappingMode = TextWrappingModes.Normal;
+
+                window.EditorSetupRulesStrip(plate, text);
+                plate.SetActive(false);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
         /// Магазин: стрелки «‹ ›» по краям ленты вкладок — видно, что лента листается (крайняя вкладка обрезалась без
         /// подсказки). Повторный запуск ничего не меняет.
         /// </summary>
@@ -1013,6 +1067,7 @@ namespace Zonk.Editor.Setup
             UpgradeShopTabArrows();
             UpgradeResultsDoubleInRow();
             UpgradeBurstCaptionPlate();
+            UpgradeHudRulesStrip();
             AssetDatabase.SaveAssets();
 
             // Обычная кость без иконки: снять только её (принятые иконки остальных не трогаются).

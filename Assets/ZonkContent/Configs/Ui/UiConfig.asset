@@ -19,6 +19,7 @@ MonoBehaviour:
   DisplaySmallMaterial: {fileID: 2100000, guid: 8d1425139e20f7b409b8c9eff2542ef0, type: 2}
   ToastPrefab: {fileID: 3836523449017312571, guid: 4043877c798c4ce498df375621039699, type: 3}
   ToastPlatePrefab: {fileID: 4440095282573586564, guid: 60ec05b515780114ba94435adc18e510, type: 3}
+  LossEmblemPrefab: {fileID: 4896984045386779501, guid: 9bfe68f9674f490428ccc4bbf87e98e7, type: 3}
   PopupPrefab: {fileID: 913365213161258244, guid: 77846f848130e3540967bba84b45b2b3, type: 3}
   Palette:
     Panel: {r: 0.141, g: 0.102, b: 0.075, a: 1}
@@ -37,6 +38,15 @@ MonoBehaviour:
     RarityLegendary: {r: 1, g: 0.72, b: 0.18, a: 1}
     Locked: {r: 0.32, g: 0.32, b: 0.32, a: 1}
     Bank: {r: 0.184, g: 0.639, b: 0.353, a: 1}
+    Heart: {r: 0.93, g: 0.25, b: 0.27, a: 1}
+    HeartLost: {r: 0.42, g: 0.39, b: 0.36, a: 1}
+    Shield: {r: 0.45, g: 0.72, b: 1, a: 1}
+    Save: {r: 1, g: 0.55, b: 0.25, a: 1}
+    Token: {r: 1, g: 0.82, b: 0.35, a: 1}
+    TacticRisky: {r: 0.9, g: 0.3, b: 0.25, a: 1}
+    TacticCareful: {r: 0.3, g: 0.55, b: 0.95, a: 1}
+    TacticDice: {r: 0.78, g: 0.62, b: 0.4, a: 1}
+    TacticLucky: {r: 0.35, g: 0.75, b: 0.4, a: 1}
   ScreenShow: {fileID: 11400000, guid: ddf820628384a6141a1a11e815091e51, type: 2}
   ScreenHide: {fileID: 11400000, guid: 1e70acc510d03d6418ab16dfe377ffd8, type: 2}
   PopupShow: {fileID: 11400000, guid: 03b09861d70f1bc4aaae630e4092074a, type: 2}
@@ -96,6 +106,7 @@ MonoBehaviour:
   - {fileID: 6080473846241776269, guid: 27bd5ecdfacc5894f85ab9f2af78132b, type: 3}
   - {fileID: 4324524432624201072, guid: aeaeb81377299864f992d91e8551370d, type: 3}
   - {fileID: 8612489802797952540, guid: 59624b69c20927e42b38b3cd25a06709, type: 3}
+  DragThresholdMm: 2.5
   TipKeys:
   - tip.1
   - tip.2

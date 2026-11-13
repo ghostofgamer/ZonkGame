@@ -76,6 +76,32 @@ namespace Zonk.Tests
             Assert.That(second.Faces[5], Is.InRange(1, 6), "Граней в строке меньше костей: остальные бросает ГСЧ");
         }
 
+        [Test]
+        public void AiNeverBanksOnHotDiceBelowTarget()
+        {
+            // Хаотичный ИИ с порогом «забирать от 1 очка»: стрит (1500, все шесть костей) — горячие кости, бросать дальше.
+            var profile = new AiProfile { Risk = new RandomRisk { MinThreshold = 1, MaxThreshold = 2 } };
+            for (ulong seed = 1; seed <= 20; seed++)
+            {
+                var match = new ZonkMatch(TwoPlayers(ForcedDice(1, 2, 3, 4, 5, 6), PlayerSetup.StandardDice()));
+                match.Roll();
+                var decision = AiBrain.Decide(match, profile, new SplitMixRandom(seed));
+                Assert.AreEqual(6, decision.Keep.Count, "seed " + seed);
+                Assert.IsFalse(decision.Bank, "seed " + seed);
+            }
+        }
+
+        [Test]
+        public void AiBanksOnHotDiceWhenItReachesTarget()
+        {
+            var rules = RuleSet.CreateClassic();
+            rules.TargetScore = 1000;
+            var match = new ZonkMatch(TwoPlayers(ForcedDice(1, 2, 3, 4, 5, 6), PlayerSetup.StandardDice(), rules));
+            match.Roll();
+            var decision = AiBrain.Decide(match, new AiProfile(), new SplitMixRandom(1));
+            Assert.IsTrue(decision.Bank);
+        }
+
         private static MatchSettings StandardSettings(ulong seed)
         {
             return new MatchSettings
