@@ -282,22 +282,28 @@ namespace Zonk.Table
             if (floor.PlayerStartScore > 0)
                 body.Append('\n').Append(T("run.headStart", floor.PlayerStartScore));
 
-            if (floor.NewRule != null)
-            {
-                body.Append("\n\n<color=#").Append(ColorUtility.ToHtmlStringRGB(UiColors.Bad)).Append('>')
-                    .Append(T("run.newRule")).Append(' ').Append(RuleTexts.Describe(floor.NewRule, T, Language)).Append("</color>");
-            }
-
-            // Общий список — без нового правила: оно уже выше красной строкой (раньше было написано дважды).
-            var otherRules = new List<MatchModifier>();
+            // Правила этажа — одним списком; новое на этом этаже — красным с пометкой «новое!». Раньше новое было
+            // отдельной строкой и ещё раз в списке (тест автора 13.11).
+            var rules = new StringBuilder();
+            var bad = ColorUtility.ToHtmlStringRGB(UiColors.Bad);
             for (var i = 0; i < floor.SharedRules.Count; i++)
             {
-                if (floor.SharedRules[i] != null && floor.SharedRules[i] != floor.NewRule)
-                    otherRules.Add(floor.SharedRules[i]);
+                var rule = floor.SharedRules[i];
+                var text = rule != null ? RuleTexts.Describe(rule, T, Language) : string.Empty;
+                if (text.Length == 0)
+                    continue;
+
+                if (rules.Length > 0)
+                    rules.Append('\n');
+                if (rule == floor.NewRule)
+                    rules.Append("<color=#").Append(bad).Append(">• ").Append(text).Append(" — ").Append(T("run.newRuleMark"))
+                        .Append("</color>");
+                else
+                    rules.Append("• ").Append(text);
             }
 
-            if (RuleTexts.HasAny(otherRules))
-                body.Append("\n\n").Append(T("campaign.rules")).Append('\n').Append(RuleTexts.List(otherRules, T, Language));
+            if (rules.Length > 0)
+                body.Append("\n\n").Append(T("campaign.rules")).Append('\n').Append(rules);
 
             var shop = _run.NextShopFloor();
             if (shop > 0)
