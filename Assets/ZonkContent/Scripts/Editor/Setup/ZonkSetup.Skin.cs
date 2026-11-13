@@ -445,6 +445,7 @@ namespace Zonk.Editor.Setup
             UpgradeHudRulesStrip();
             UpgradePlainBackgrounds();
             UpgradeCampaignInfoText();
+            UpgradeProfileTalentsBadge();
         }
 
         private static void SkinPrefab(string path, List<KeyValuePair<Color, Color>> map)

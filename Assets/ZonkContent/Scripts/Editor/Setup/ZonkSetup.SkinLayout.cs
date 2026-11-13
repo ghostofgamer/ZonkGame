@@ -713,6 +713,47 @@ namespace Zonk.Editor.Setup
         }
 
         /// <summary>
+        /// Профиль: золотая звезда Star_Gold слева на вкладке «Таланты» — качается и пульсирует (UiSway), видна, пока есть
+        /// свободные очки (ProfileWindow.RefreshTalentsTab). Решение автора 13.11: не красный «!», а жёлтое и живое, крупнее.
+        /// Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeProfileTalentsBadge()
+        {
+            var path = Prefabs + "/UI/ProfileWindow.prefab";
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(Root + "/Art/Sprites/Star_Gold.png");
+            if (IsLocked(path) || sprite == null || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var window = root.GetComponent<Zonk.UI.Windows.ProfileWindow>();
+                var tab = window != null ? window.TalentsTabTransform : null;
+                if (tab == null || window.HasTalentsBadge)
+                    return;
+
+                var badge = UiRect("TalentsBadge", tab);
+                badge.anchorMin = badge.anchorMax = new Vector2(0f, 0.5f);
+                badge.pivot = new Vector2(0.5f, 0.5f);
+                badge.anchoredPosition = new Vector2(34f, 2f);
+                badge.sizeDelta = new Vector2(58f, 58f);
+                var image = badge.gameObject.AddComponent<Image>();
+                image.sprite = sprite;
+                image.preserveAspect = true;
+                image.raycastTarget = false;
+                // Качание ±12°, пульс 14%, чуть больше двух раз в секунду: заметно, но не мельтешит.
+                badge.gameObject.AddComponent<UiSway>().EditorSetup(12f, 0f, 0.14f, 1.1f, 0f);
+                badge.gameObject.SetActive(false);
+                window.EditorSetupTalentsBadge(badge.gameObject);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
         /// Кампания: сведения о сопернике были мельче правила (автоподбор до 26, на снимке ~18 при 1080p), хотя у панели
         /// половина места пустая. Теперь 22…34. Повторный запуск ничего не меняет.
         /// </summary>
@@ -1184,6 +1225,7 @@ namespace Zonk.Editor.Setup
             UpgradeHudRulesStrip();
             UpgradePlainBackgrounds();
             UpgradeCampaignInfoText();
+            UpgradeProfileTalentsBadge();
             AssetDatabase.SaveAssets();
 
             // Обычная кость без иконки: снять только её (принятые иконки остальных не трогаются).

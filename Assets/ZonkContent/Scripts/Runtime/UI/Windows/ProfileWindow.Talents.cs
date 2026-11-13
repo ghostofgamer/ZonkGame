@@ -43,7 +43,18 @@ namespace Zonk.UI.Windows
 
         private static readonly string[] BranchKeys = { "talent.branch.merchant", "talent.branch.master", "talent.branch.collector" };
 
+        [Tooltip("Золотая звезда слева на вкладке «Таланты»: качается, пока есть свободные очки. Пусто — без неё")]
+        [SerializeField] private GameObject _talentsBadge;
+
 #if UNITY_EDITOR
+        public bool HasTalentsBadge => _talentsBadge != null;
+        public Transform TalentsTabTransform => _talentsTab != null ? _talentsTab.transform : null;
+
+        public void EditorSetupTalentsBadge(GameObject badge)
+        {
+            _talentsBadge = badge;
+        }
+
         public void EditorSetupTalents(UiButtonView tab, GameObject page, TMP_Text points, TMP_Text[] branchTitles,
             RectTransform[] branchColumns, TalentNodeView template, TMP_Text info, UiButtonView learn, UiButtonView reset,
             Sprite[] branchIcons)
@@ -69,9 +80,6 @@ namespace Zonk.UI.Windows
             _wallet = wallet;
             _ui = ui;
             _gameConfig = config;
-            // Значок «!» на вкладке (RefreshTalentsTab) — из набора значков текста.
-            if (_talentsTab != null)
-                StarsText.Prepare(_talentsTab.Label, config != null ? config.Ui : null);
         }
 
         private bool HasTalents => _talentsPage != null && _talentTemplate != null && _talents != null && _branchColumns != null &&
@@ -99,18 +107,28 @@ namespace Zonk.UI.Windows
         }
 
         /// <summary>
-        /// Вкладка «Таланты»: пока есть свободные очки — красный «!» рядом со словом (как «+» у уровня в меню),
-        /// чтобы с любой вкладки было видно, куда идти. Очки кончились — значок пропадает.
+        /// Вкладка «Таланты»: пока есть свободные очки — золотая звезда слева от слова качается и пульсирует (UiSway в
+        /// префабе): «тут есть что-то приятное», а не красный знак ошибки (решение автора 13.11). Очки кончились — пропадает.
         /// </summary>
         private void RefreshTalentsTab()
         {
             if (_talentsTab == null)
                 return;
 
-            var text = T("profile.talents");
-            if (_talents != null && _talents.FreePoints > 0)
-                text += " " + ModeIcons.Tinted(ModeIcons.Alert, _palette.Bad);
-            _talentsTab.SetText(text);
+            _talentsTab.SetText(T("profile.talents"));
+            if (_talentsBadge == null)
+                return;
+
+            var show = _talents != null && _talents.FreePoints > 0;
+            _talentsBadge.SetActive(show);
+            // Слово сдвигается вправо на ширину звезды, чтобы она не налезала на буквы.
+            var label = _talentsTab.Label;
+            if (label != null)
+            {
+                var margin = label.margin;
+                margin.x = show ? ((RectTransform)_talentsBadge.transform).sizeDelta.x : 0f;
+                label.margin = margin;
+            }
         }
 
         /// <summary>Титул: ветка, в которую вложено больше всего (если взят талант Title).</summary>

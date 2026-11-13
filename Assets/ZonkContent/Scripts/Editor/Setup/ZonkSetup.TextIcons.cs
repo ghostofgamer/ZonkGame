@@ -27,18 +27,7 @@ namespace Zonk.Editor.Setup
             ("shield", TextIconsFolder + "/Shield.png", ShieldShape),
             ("save", TextIconsFolder + "/Save.png", SaveShape),
             ("token", TextIconsFolder + "/Token.png", TokenShape),
-            ("alert", TextIconsFolder + "/Alert.png", AlertShape),
         };
-
-        /// <summary>«Есть что сделать» на вкладке: кружок (красится цветом, обычно красным) с тёмным восклицательным знаком.</summary>
-        private static int AlertShape(float u, float v)
-        {
-            if (u * u + v * v > 0.86f * 0.86f)
-                return 0;
-            var bar = Mathf.Abs(u) < 0.13f - (0.55f - v) * 0.05f && v > -0.12f && v < 0.58f;
-            var dot = u * u + (v + 0.42f) * (v + 0.42f) < 0.14f * 0.14f;
-            return bar || dot ? 2 : 1;
-        }
 
         private static void BuildIconSprites(Zonk.UI.UiConfig ui)
         {
