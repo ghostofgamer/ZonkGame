@@ -15,6 +15,9 @@ namespace Zonk.UI
         public const string Save = "<sprite name=\"save\" tint=1>";
         public const string Token = "<sprite name=\"token\" tint=1>";
 
+        /// <summary>«Здесь есть что сделать» (вкладка талантов со свободными очками): красный кружок с «!».</summary>
+        public const string Alert = "<sprite name=\"alert\" tint=1>";
+
         /// <summary>Больше стольких сердец рядом не рисуются: «❤ ×12».</summary>
         private const int MaxDrawn = 8;
 

@@ -69,6 +69,9 @@ namespace Zonk.UI.Windows
             _wallet = wallet;
             _ui = ui;
             _gameConfig = config;
+            // Значок «!» на вкладке (RefreshTalentsTab) — из набора значков текста.
+            if (_talentsTab != null)
+                StarsText.Prepare(_talentsTab.Label, config != null ? config.Ui : null);
         }
 
         private bool HasTalents => _talentsPage != null && _talentTemplate != null && _talents != null && _branchColumns != null &&
@@ -89,11 +92,25 @@ namespace Zonk.UI.Windows
 
         private void ShowingTalents()
         {
-            if (_talentsTab != null)
-                _talentsTab.SetText(T("profile.talents"));
+            RefreshTalentsTab();
             var title = TitleText();
             if (!string.IsNullOrEmpty(title))
                 _title.text = T("profile.title") + " · " + title;
+        }
+
+        /// <summary>
+        /// Вкладка «Таланты»: пока есть свободные очки — красный «!» рядом со словом (как «+» у уровня в меню),
+        /// чтобы с любой вкладки было видно, куда идти. Очки кончились — значок пропадает.
+        /// </summary>
+        private void RefreshTalentsTab()
+        {
+            if (_talentsTab == null)
+                return;
+
+            var text = T("profile.talents");
+            if (_talents != null && _talents.FreePoints > 0)
+                text += " " + ModeIcons.Tinted(ModeIcons.Alert, _palette.Bad);
+            _talentsTab.SetText(text);
         }
 
         /// <summary>Титул: ветка, в которую вложено больше всего (если взят талант Title).</summary>
@@ -280,6 +297,7 @@ namespace Zonk.UI.Windows
                 }
 
                 _talents.Reset();
+                RefreshTalentsTab();
                 _title.text = T("profile.title");
                 BuildTalents();
             }
