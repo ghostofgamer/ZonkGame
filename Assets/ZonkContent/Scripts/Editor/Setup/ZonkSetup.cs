@@ -28,6 +28,16 @@ namespace Zonk.Editor.Setup
         public const string ConfigsFolder = Root + "/Configs";
         public const string ScenesFolder = Root + "/Scenes";
 
+        /// <summary>
+        /// Из консоли (Unity закрыт): <c>Unity -batchmode -quit -projectPath . -executeMethod Zonk.Editor.Setup.ZonkSetup.BuildEverythingCli</c>.
+        /// То же, что меню, без вопроса.
+        /// </summary>
+        public static void BuildEverythingCli()
+        {
+            BuildEverything();
+            AssetDatabase.SaveAssets();
+        }
+
         [MenuItem("Zonk/Setup/Build Everything", priority = 0)]
         public static void BuildEverythingMenu()
         {

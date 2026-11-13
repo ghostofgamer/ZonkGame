@@ -65,6 +65,34 @@ namespace Zonk.Editor.Setup
             }
         }
 
+        /// <summary>Строка числа сундуков — на две строки: вторая объясняет, откуда сундуки (ChestWindow, chest.howTo).</summary>
+        private static void UpgradeChestCount()
+        {
+            var path = Prefabs + "/UI/ChestWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var count = FindDeep(root.transform, "Count");
+                var layout = count != null ? count.GetComponent<LayoutElement>() : null;
+                if (layout == null || layout.preferredHeight >= 90f)
+                    return;
+
+                layout.minHeight = 96f;
+                layout.preferredHeight = 96f;
+                var text = count.GetComponent<TMP_Text>();
+                if (text != null)
+                    text.textWrappingMode = TextWrappingModes.Normal;
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         private static void BuildChest(GameConfig config)
         {
             if (!File.Exists(ChestSpritePath))
@@ -92,6 +120,7 @@ namespace Zonk.Editor.Setup
             }
 
             UpgradeChestGlow();
+            UpgradeChestCount();
 
             // Вещи «из сундука» (подсказка hint.chest) — в список выпадения, если их там нет.
             foreach (var id in ChestItemIds())

@@ -657,6 +657,120 @@ namespace Zonk.Editor.Setup
         }
 
         /// <summary>
+        /// Серые прямоугольники без картинки (фоны списков, тело окна этажа, панели кампании и «Игры вдвоём», строки
+        /// правил, поля ввода) — комиксовой табличкой UI_Plate с чернильным контуром, цвет прежний. Прогон 13.11: это
+        /// главное, что выпадало из комикс-стиля. Не трогает затемнения (прозрачные), полоски прогресса (низкие),
+        /// детали (вложенные префабы — у них свой вид) и заблокированные окна. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradePlainBackgrounds()
+        {
+            var plate = ComicSpriteAsset("UI_Plate");
+            if (plate == null)
+                return;
+
+            var changedWindows = 0;
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { Prefabs + "/UI" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.Replace('\\', '/').StartsWith(PartsFolder + "/") || IsLocked(path))
+                    continue;
+
+                var root = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    if (root.GetComponent<Zonk.UI.UiWindow>() == null)
+                        continue;
+
+                    var changed = 0;
+                    foreach (var image in root.GetComponentsInChildren<Image>(true))
+                    {
+                        if (!IsPlainBackground(root, image))
+                            continue;
+
+                        image.sprite = plate;
+                        image.type = Image.Type.Sliced;
+                        image.pixelsPerUnitMultiplier = 1f;
+                        // Прокрутка с почти прозрачным фоном (3% белого) — светлой вставкой панели, иначе табличка не видна.
+                        if (image.color.a < 0.5f)
+                            image.color = _ui.Palette.PanelLight;
+                        changed++;
+                    }
+
+                    if (changed > 0)
+                    {
+                        PrefabUtility.SaveAsPrefabAsset(root, path);
+                        changedWindows++;
+                    }
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+            }
+
+            if (changedWindows > 0)
+                Debug.Log("[Zonk] Plain backgrounds → plates in " + changedWindows + " windows");
+        }
+
+        /// <summary>
+        /// Кампания: сведения о сопернике были мельче правила (автоподбор до 26, на снимке ~18 при 1080p), хотя у панели
+        /// половина места пустая. Теперь 22…34. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeCampaignInfoText()
+        {
+            var path = Prefabs + "/UI/CampaignWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var info = FindDeep(root.transform, "InfoText");
+                var text = info != null ? info.GetComponent<TMP_Text>() : null;
+                if (text == null || text.fontSizeMax >= 34f)
+                    return;
+
+                text.enableAutoSizing = true;
+                text.fontSizeMin = 22f;
+                text.fontSizeMax = 34f;
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static bool IsPlainBackground(GameObject root, Image image)
+        {
+            if (image.sprite != null || image.gameObject == root || PrefabUtility.IsPartOfPrefabInstance(image))
+                return false;
+            // Прокручиваемые области (списки, тело окна этажа) — всегда, даже почти прозрачные: это и были серые поля.
+            if (image.GetComponent<ScrollRect>() != null && image.color.a > 0.01f)
+                return true;
+            if (image.color.a < 0.85f)
+                return false;
+
+            // Затемнение окна: растянуто на весь корень.
+            var rect = image.rectTransform;
+            if (rect.parent == root.transform && rect.anchorMin == Vector2.zero && rect.anchorMax == Vector2.one)
+                return false;
+
+            var name = image.gameObject.name;
+            if (name.Contains("Dim") || name.Contains("Shade") || name.Contains("Fill") || name.Contains("Bar") ||
+                name.Contains("Glow") || name.Contains("Portrait") || name.Contains("Icon") || name.Contains("Track"))
+                return false;
+
+            // Прокручиваемые области и поля ввода — всегда; прочее — только крупные панели (полоски прогресса низкие).
+            if (image.GetComponent<ScrollRect>() != null || image.GetComponent<TMP_InputField>() != null)
+                return true;
+            if (image.GetComponent<Mask>() != null || image.GetComponent<RectMask2D>() != null)
+                return false;
+            var size = rect.rect.size;
+            return size.x >= 160f && size.y >= 50f;
+        }
+
+        /// <summary>
         /// Правила партии на столе (башня, забег, боссы): табличка у левого края под табличкой счёта, видна всю партию.
         /// Растёт по тексту вниз; без правил скрыта. Повторный запуск ничего не меняет.
         /// </summary>
@@ -1068,6 +1182,8 @@ namespace Zonk.Editor.Setup
             UpgradeResultsDoubleInRow();
             UpgradeBurstCaptionPlate();
             UpgradeHudRulesStrip();
+            UpgradePlainBackgrounds();
+            UpgradeCampaignInfoText();
             AssetDatabase.SaveAssets();
 
             // Обычная кость без иконки: снять только её (принятые иконки остальных не трогаются).

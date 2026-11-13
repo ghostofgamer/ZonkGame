@@ -39,16 +39,51 @@ namespace Zonk.Editor.Setup
         private const string PlanKey = "ZonkShots.Plan";
         private const string LangKey = "ZonkShots.Lang";
         private const string NoPurchasesKey = "ZonkShots.NoPurchases";
+        private const string OutKey = "ZonkShots.Out";
+        private const string UnlockPrevKey = "ZonkShots.UnlockPrev";
         private static bool _languageSet;
+
+        /// <summary>Папка снимков прогона (-shotOut r1 → Test/shots/r1): прогоны не затирают друг друга.</summary>
+        private static string OutFolder
+        {
+            get
+            {
+                var sub = SessionState.GetString(OutKey, string.Empty);
+                return string.IsNullOrEmpty(sub) ? Folder : Folder + "/" + sub;
+            }
+        }
 
         /// <summary>Партия вдвоём вместо кампании (-shotPlan hotseat): плашка хода, стаканы и руки двух игроков.</summary>
         private static readonly string[] HotSeatTour = { "_hotSeat" };
+
+        /// <summary>
+        /// Режимы (-shotPlan modes): башня и забег по шагам. Партии кончаются сразу (DebugCheats.RequestMatchResult):
+        /// снимок стола с табличкой правил, затем проигрыш в башне (эмблема сердца) и победа в забеге (выбор находки).
+        /// Шаги — что нажать в окне этажа (ChallengeWindow), партии (match) и итогах (results) по порядку.
+        /// Окна вне шагов: подтверждение — «Да», выбор находки — первая, подсказка обучения — «Понятно».
+        /// </summary>
+        private static readonly string[] ModesTour = { "_tower", "_endlessRun" };
+
+        private static readonly string[][] ModeSteps =
+        {
+            // Башня: лобби → этаж → проигрыш → «Переиграть» → этаж → в меню → лобби → назад.
+            new[] { "primary", "primary", "lose", "again", "back", "back" },
+            // Забег: лобби → этаж → «Мои находки» → назад к этажу → бой → победа → «Дальше» → (находка, развилка) → этаж 2 → в меню → лобби → назад.
+            new[] { "primary", "secondary", "primary", "primary", "win", "again", "back", "back" },
+        };
+
+        private static int _modeStep;
+        private static float _emblemUntil;
+        private static float _nextEmblemShot;
+        private static int _emblemShots;
+        private static int _modeShots;
         private const string BootstrapScene = "Assets/ZonkContent/Scenes/Bootstrap.unity";
 
         private const float MatchEvery = 1.0f;
         private const int MatchShotsMax = 120;
         private const float TimeLimit = 600f;
         private const float TimeScale = 3f;
+        private const float ShotsVolume = 0.05f;
 
         /// <summary>Обход меню: первый заход — кампания, дальше каждое окно по очереди (снимок, «Назад»), в конце — выход.</summary>
         private static readonly string[] Tour =
@@ -86,9 +121,22 @@ namespace Zonk.Editor.Setup
         {
             SessionState.SetString(PlanKey, "tour");
             SessionState.SetString(LangKey, string.Empty);
+            SessionState.SetString(OutKey, string.Empty);
             SessionState.SetBool(NoPurchasesKey, false);
             Start(false, new Vector2Int(1920, 1080));
         }
+
+        [MenuItem("Zonk/Debug/Capture Shots (Tower and Run)", priority = 62)]
+        public static void CaptureModes()
+        {
+            SessionState.SetString(PlanKey, "modes");
+            SessionState.SetString(LangKey, string.Empty);
+            SessionState.SetString(OutKey, "modes");
+            SessionState.SetBool(NoPurchasesKey, false);
+            Start(false, new Vector2Int(1920, 1080));
+        }
+
+        private static bool ModesPlan => SessionState.GetString(PlanKey, "tour") == "modes";
 
         /// <summary>Точка входа для командной строки.</summary>
         public static void CaptureCli()
@@ -96,10 +144,13 @@ namespace Zonk.Editor.Setup
             var size = new Vector2Int(1920, 1080);
             SessionState.SetString(PlanKey, "tour");
             SessionState.SetString(LangKey, string.Empty);
+            SessionState.SetString(OutKey, string.Empty);
             SessionState.SetBool(NoPurchasesKey, false);
             var args = Environment.GetCommandLineArgs();
             for (var i = 0; i < args.Length - 1; i++)
             {
+                if (args[i] == "-shotOut")
+                    SessionState.SetString(OutKey, args[i + 1]);
                 if (args[i] == "-shotNoPurchases")
                     SessionState.SetBool(NoPurchasesKey, true);
                 if (args[i] == "-shotLang")
@@ -124,8 +175,8 @@ namespace Zonk.Editor.Setup
                 return;
             }
 
-            Directory.CreateDirectory(Folder);
-            foreach (var file in Directory.GetFiles(Folder, "*.png"))
+            Directory.CreateDirectory(OutFolder);
+            foreach (var file in Directory.GetFiles(OutFolder, "*.png"))
                 File.Delete(file);
 
             // Копия сохранения: вернётся после снимков.
@@ -141,6 +192,13 @@ namespace Zonk.Editor.Setup
                 SessionState.SetBool(NoPurchasesKey + ".Prev", EditorPrefs.GetBool(Zonk.Progress.DebugCheats.NoPurchasesKey, false));
                 EditorPrefs.SetBool(Zonk.Progress.DebugCheats.NoPurchasesKey, true);
             }
+            // Режимы открываются по уровню: на время прогона «Открыть всё» (сохранение не меняется), потом прежнее значение.
+            if (ModesPlan)
+            {
+                SessionState.SetBool(UnlockPrevKey, EditorPrefs.GetBool(Zonk.Progress.DebugCheats.UnlockAllKey, false));
+                EditorPrefs.SetBool(Zonk.Progress.DebugCheats.UnlockAllKey, true);
+            }
+
             EditorSceneManager.OpenScene(BootstrapScene);
             EditorApplication.isPlaying = true;
         }
@@ -155,11 +213,17 @@ namespace Zonk.Editor.Setup
                 DebugAutopilot.Enabled = true;
                 // Партия втрое быстрее: снимки за пару минут, а не за шесть. Кадры те же, только реже между ними.
                 Time.timeScale = TimeScale;
+                // Звук прогона — 5%: автопилот играет, пока автор работает рядом (просьба автора 13.11).
+                AudioListener.volume = ShotsVolume;
                 _started = Time.realtimeSinceStartup;
                 _stepSince = _started;
                 _taken.Clear();
                 _menuVisits = 0;
                 _campaignVisits = 0;
+                _modeStep = 0;
+                _emblemUntil = 0f;
+                _emblemShots = 0;
+                _modeShots = 0;
                 EditorApplication.update += Tick;
                 Debug.Log("[Shots] started");
             }
@@ -168,11 +232,14 @@ namespace Zonk.Editor.Setup
                 EditorApplication.update -= Tick;
                 DebugAutopilot.Enabled = false;
                 Time.timeScale = 1f;
+                AudioListener.volume = 1f;
                 SessionState.SetBool(ActiveKey, false);
                 RestoreSave();
                 if (SessionState.GetBool(NoPurchasesKey, false))
                     EditorPrefs.SetBool(Zonk.Progress.DebugCheats.NoPurchasesKey, SessionState.GetBool(NoPurchasesKey + ".Prev", false));
-                Debug.Log("[Shots] done → " + Path.GetFullPath(Folder));
+                if (ModesPlan)
+                    EditorPrefs.SetBool(Zonk.Progress.DebugCheats.UnlockAllKey, SessionState.GetBool(UnlockPrevKey, false));
+                Debug.Log("[Shots] done → " + Path.GetFullPath(OutFolder));
                 if (SessionState.GetBool(ExitKey, false))
                     EditorApplication.Exit(0);
             }
@@ -229,6 +296,13 @@ namespace Zonk.Editor.Setup
                 _backPresses = 0;
             }
 
+            // Эмблема проигрыша идёт между партией и итогами, окон в это время нет: снимки по времени.
+            if (_emblemUntil > now && (top == null || top is MatchHudWindow) && now >= _nextEmblemShot && _emblemShots < 8)
+            {
+                Shot("60_emblem_" + (++_emblemShots).ToString("00"));
+                _nextEmblemShot = now + 0.3f;
+            }
+
             if (top == null)
                 return;
 
@@ -236,6 +310,9 @@ namespace Zonk.Editor.Setup
             SetLanguageOnce();
 
             var age = now - _stepSince;
+            if (ModesPlan && ModeTick(top, now, age))
+                return;
+
             switch (top)
             {
                 case MainMenuWindow _:
@@ -256,7 +333,9 @@ namespace Zonk.Editor.Setup
                         else if (_menuVisits == 1)
                             Shot("85_menu_after");
 
-                        var tour = SessionState.GetString(PlanKey, "tour") == "hotseat" ? HotSeatTour : Tour;
+                        var plan = SessionState.GetString(PlanKey, "tour");
+                        var tour = plan == "hotseat" ? HotSeatTour : plan == "modes" ? ModesTour : Tour;
+                        _modeStep = 0;
                         if (_menuVisits < tour.Length)
                             Click(top, tour[_menuVisits]);
                         else
@@ -335,6 +414,126 @@ namespace Zonk.Editor.Setup
                         _stepSince = now;
                     }
                     break;
+            }
+        }
+
+        /// <summary>Следующий шаг режима (ModeSteps) или null — шаги кончились.</summary>
+        private static string NextModeStep()
+        {
+            var mode = _menuVisits - 1;
+            if (mode < 0 || mode >= ModeSteps.Length || _modeStep >= ModeSteps[mode].Length)
+                return null;
+            return ModeSteps[mode][_modeStep++];
+        }
+
+        private static string PeekModeStep()
+        {
+            var mode = _menuVisits - 1;
+            if (mode < 0 || mode >= ModeSteps.Length || _modeStep >= ModeSteps[mode].Length)
+                return null;
+            return ModeSteps[mode][_modeStep];
+        }
+
+        /// <summary>План «режимы»: окна этажей, партия с мгновенным итогом, итоги, выбор находки. true — окно обработано.</summary>
+        private static bool ModeTick(UiWindow top, float now, float age)
+        {
+            var prefix = "3" + Mathf.Max(0, _menuVisits - 1) + "_";
+            switch (top)
+            {
+                case ChallengeWindow _:
+                    if (age > 2f && !_menuHandled)
+                    {
+                        _menuHandled = true;
+                        Shot(prefix + (++_modeShots).ToString("00") + "_challenge");
+                        var step = NextModeStep() ?? "back";
+                        Click(top, step == "primary" ? "_primary" : step == "secondary" ? "_secondary" : "_back");
+                    }
+                    else if (_menuHandled && age > 6f)
+                    {
+                        // Окно не закрылось (кнопка заблокирована): назад, чтобы не встать.
+                        _stepSince = now;
+                        PressBack(top);
+                    }
+                    return true;
+                case MatchHudWindow hud:
+                    // Пара кадров стола (табличка правил, «×0,97»), затем мгновенный итог по шагу.
+                    if (age > 1.5f && !_menuHandled)
+                    {
+                        _menuHandled = true;
+                        Shot(prefix + (++_modeShots).ToString("00") + "_match");
+                        var step = PeekModeStep();
+                        if (step == "lose" || step == "win")
+                        {
+                            _menuHandled = true;
+                            NextModeStep();
+                            if (step == "lose")
+                            {
+                                _emblemUntil = now + 4f;
+                                _nextEmblemShot = now + 0.2f;
+                            }
+
+                            Zonk.Progress.DebugCheats.RequestMatchResult(step == "win");
+                        }
+                    }
+                    return true;
+                case ResultsWindow _:
+                    if (_resultsStage == 0 && age > 1.5f)
+                    {
+                        Shot(prefix + (++_modeShots).ToString("00") + "_results");
+                        _resultsStage = 1;
+                    }
+                    else if (_resultsStage == 1 && age > 3f)
+                    {
+                        _resultsStage = 2;
+                        Click(top, PeekModeStep() == "again" ? "_again" : "_menu");
+                        if (PeekModeStep() == "again")
+                            NextModeStep();
+                    }
+                    return true;
+                case PerkChoiceWindow perks:
+                    if (age > 2f && !_menuHandled)
+                    {
+                        _menuHandled = true;
+                        Shot(prefix + (++_modeShots).ToString("00") + "_perks");
+                        ClickFirstOption(perks);
+                    }
+                    return true;
+                case ConfirmWindow _:
+                    if (age > 1.5f && !_menuHandled)
+                    {
+                        _menuHandled = true;
+                        Shot(prefix + (++_modeShots).ToString("00") + "_confirm");
+                        Click(top, "_yes");
+                    }
+                    return true;
+                case TutorialTipWindow _:
+                    if (age > 1.5f && !_menuHandled)
+                    {
+                        _menuHandled = true;
+                        Shot(prefix + (++_modeShots).ToString("00") + "_tip");
+                        Click(top, "_ok");
+                    }
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Первая доступная кнопка-вариант окна выбора (находка, путь, покупка).</summary>
+        private static void ClickFirstOption(PerkChoiceWindow window)
+        {
+            var info = FindField(window.GetType(), "_options");
+            var options = info != null ? info.GetValue(window) as RectTransform : null;
+            if (options == null)
+                return;
+
+            foreach (var button in options.GetComponentsInChildren<Button>(false))
+            {
+                if (button.interactable)
+                {
+                    button.onClick.Invoke();
+                    return;
+                }
             }
         }
 
@@ -492,7 +691,7 @@ namespace Zonk.Editor.Setup
             texture.ReadPixels(new Rect(0, 0, _target.width, _target.height), 0, 0);
             texture.Apply();
             RenderTexture.active = previous;
-            File.WriteAllBytes(Path.Combine(Folder, name + ".png"), texture.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(OutFolder, name + ".png"), texture.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(texture);
         }
     }

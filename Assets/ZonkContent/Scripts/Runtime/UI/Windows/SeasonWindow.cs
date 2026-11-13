@@ -114,6 +114,20 @@ namespace Zonk.UI.Windows
             }
         }
 
+        private void SetTrackVisible(bool visible)
+        {
+            if (_freeLabel != null)
+                _freeLabel.gameObject.SetActive(visible);
+            if (_premiumLabel != null)
+                _premiumLabel.gameObject.SetActive(visible);
+            // Полоса ступеней лежит в прокрутке: прячем её окно целиком.
+            var scroll = _track != null ? _track.GetComponentInParent<UnityEngine.UI.ScrollRect>(true) : null;
+            if (scroll != null)
+                scroll.gameObject.SetActive(visible);
+            else if (_track != null)
+                _track.gameObject.SetActive(visible);
+        }
+
         private void Refresh()
         {
             var season = _season.Current;
@@ -125,8 +139,12 @@ namespace Zonk.UI.Windows
                 SetFill(0f);
                 _passInfo.text = string.Empty;
                 _buy.SetVisible(false);
+                // Без сезона — без пустой полосы ступеней и подписей рядов (выглядело сломанным серым полем).
+                SetTrackVisible(false);
                 return;
             }
+
+            SetTrackVisible(true);
 
             _title.text = T(season.NameKey);
             var left = _season.Left;

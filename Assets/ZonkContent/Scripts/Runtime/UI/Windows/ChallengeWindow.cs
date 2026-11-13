@@ -62,6 +62,9 @@ namespace Zonk.UI.Windows
         {
             // Значки в тексте: сердца, щиты, жетоны (ModeIcons), звёзды.
             StarsText.Prepare(_body, config != null ? config.Ui : null);
+            // Текст внутри таблички с чернильным контуром (UpgradePlainBackgrounds) — с отступом от края.
+            if (_body != null && _body.margin == Vector4.zero)
+                _body.margin = new Vector4(20f, 14f, 20f, 14f);
         }
 
         private void Awake()

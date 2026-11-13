@@ -263,7 +263,7 @@ namespace Zonk.Table
 
                 var list = new StringBuilder();
                 AppendPerks(list);
-                await ModeWindows.AskAsync(_ui, T("run.yourPerks"), null, list.ToString(), T("ui.back"), null, null, ct);
+                await ModeWindows.AskAsync(_ui, T("run.myPerks"), null, list.ToString(), T("ui.back"), null, null, ct);
             }
         }
 
@@ -374,9 +374,19 @@ namespace Zonk.Table
                 if (entry == null || entry.Perk is ComboPerk || entry.Perk is SpecialDiePerk || entry.Perk is LoadedDiePerk ||
                     entry.Perk is HeartPerk || stack.Stacks <= 0)
                     continue;
-                body.Append("\n• ").Append(T(entry.NameKey));
+                body.Append("\n• <b>").Append(T(entry.NameKey)).Append("</b>");
                 if (stack.Stacks > 1)
                     body.Append(" ×").Append(stack.Stacks);
+                // Что делает — мельче, тем же текстом, что при выборе. Разовые («+1 щит (станет 3)») — без описания:
+                // их итог уже в строке значков.
+                if (!(entry.Perk is ShieldPerk || entry.Perk is ZonkSavePerk || entry.Perk is TokenPursePerk ||
+                      entry.Perk is VeteranPerk))
+                {
+                    body.Append("\n   <size=80%><color=#").Append(ColorUtility.ToHtmlStringRGB(UiColors.TextMuted)).Append('>')
+                        .Append(Format(entry.DescriptionKey, entry.Perk.DescriptionArgs(_run.Context, string.Empty, stack.Stacks)))
+                        .Append("</color></size>");
+                }
+
                 any = true;
             }
 
@@ -540,14 +550,12 @@ namespace Zonk.Table
 
             var stacks = _run.StacksOf(entry);
             var text = new StringBuilder();
+            // Редкость — белым словом над названием (карточка сама окрашена редкостью), тактика — цветной полосой.
+            text.Append("<size=66%>").Append(StarsText.Star).Append(' ')
+                .Append(T("run.rarity." + entry.Rarity.ToString().ToLowerInvariant()).ToUpperInvariant()).Append("</size>\n");
             text.Append("<b>").Append(T(entry.NameKey)).Append("</b>\n");
-            // Плашки: редкость и тактика — цветной подложкой с отступами с обеих сторон (раньше — серая приписка через точку).
-            Plaque(text, T("run.rarity." + entry.Rarity.ToString().ToLowerInvariant()), _palette.RarityColor(entry.Rarity));
             if (entry.Tactic != RunTactic.General)
-            {
-                text.Append("  ");
                 Plaque(text, T("run.tactic." + entry.Tactic.ToString().ToLowerInvariant()), _palette.TacticColor(entry.Tactic));
-            }
             text.Append("\n<size=75%>").Append(Format(entry.DescriptionKey, entry.Perk.DescriptionArgs(_run.Context, offer.Value, stacks + 1)))
                 .Append("</size>");
             if (stacks > 0)
@@ -556,15 +564,15 @@ namespace Zonk.Table
         }
 
         /// <summary>
-        /// Слово цветом на тёмной подложке (TMP mark) с отступами с обеих сторон. Подложка тёмная, а не цветная:
-        /// сама карточка окрашена редкостью, цветная плашка того же тона на ней пропала бы.
+        /// Белое слово на полосе цвета тактики с отступами с обеих сторон. TMP рисует mark поверх текста, поэтому полоса
+        /// полупрозрачная: тёмная непрозрачная гасила слово (снимок прогона 13.11).
         /// </summary>
         private static void Plaque(StringBuilder text, string word, Color color)
         {
-            text.Append("<size=62%><b><mark=#1A1410D9 padding=\"14,14,4,4\"><color=#").Append(ColorUtility.ToHtmlStringRGB(color))
-                .Append("> ").Append(word.ToUpperInvariant()).Append(" </color></mark></b></size>");
+            color.a = 0.7f;
+            text.Append("<size=72%><mark=#").Append(ColorUtility.ToHtmlStringRGBA(color)).Append(" padding=\"20,20,6,6\"> ")
+                .Append(word.ToUpperInvariant()).Append(" </mark></size>");
         }
-
         /// <summary>Текст по ключу: «@ключ» в значениях — тоже текст, дроби — с запятой (кроме английского).</summary>
         private string Format(string key, object[] args)
         {

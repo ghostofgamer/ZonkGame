@@ -250,7 +250,7 @@ namespace Zonk.Table
 
             var guardian = opponent.IsBoss;
             var title = T(guardian ? "tower.floorGuardian" : "tower.floor", index + 1, _tower.FloorCount);
-            return await ModeWindows.AskAsync(_ui, title, opponent.Portrait, body.ToString(), T("run.fight"), null, T("run.toMenu"), ct);
+            return await ModeWindows.AskAsync(_ui, title, opponent.Portrait, body.ToString(), T("run.fight"), null, T("tower.toMenu"), ct);
         }
 
         private string RewardsText(IReadOnlyList<Reward> rewards)

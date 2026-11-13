@@ -88,9 +88,10 @@ namespace Zonk.UI.Windows
             _open.SetText(T("chest.open"));
             _open.SetVisible(ready > 0);
             _open.Interactable = !_busy;
-            _count.text = ready > 0
+            // Откуда берутся сундуки — второй строкой (прогон 13.11: окно молчало об этом).
+            _count.text = (ready > 0
                 ? T("chest.ready", ready)
-                : T("chest.next", _chests.WinsPerChest - _chests.Wins);
+                : T("chest.next", _chests.WinsPerChest - _chests.Wins)) + "\n<size=75%>" + T("chest.howTo", _chests.WinsPerChest) + "</size>";
         }
 
         private async UniTaskVoid OpenAsync(CancellationToken ct)
