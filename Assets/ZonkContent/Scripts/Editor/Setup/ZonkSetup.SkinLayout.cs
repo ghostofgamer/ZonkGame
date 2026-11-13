@@ -799,6 +799,69 @@ namespace Zonk.Editor.Setup
             }
         }
 
+        /// <summary>
+        /// Ряды «Мои кости» (кампания, «Игра вдвоём»): на каждой кнопке картинка кости (DieConfig.Icon) вместо слова
+        /// «Обычная» ×6 (решение автора 13.11). Знак мастерства — в правом нижнем углу. Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeDiceLoadoutIcons()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { Prefabs + "/UI" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.Replace('\\', '/').StartsWith(PartsFolder + "/") || IsLocked(path))
+                    continue;
+
+                var root = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    var views = root.GetComponentsInChildren<DiceLoadoutView>(true);
+                    var changed = false;
+                    foreach (var view in views)
+                    {
+                        var slots = view.EditorSlots;
+                        if (view.HasIcons || slots == null || slots.Length == 0)
+                            continue;
+
+                        var icons = new Image[slots.Length];
+                        for (var i = 0; i < slots.Length; i++)
+                        {
+                            if (slots[i] == null)
+                                continue;
+
+                            var icon = UiRect("DieIcon", slots[i].transform);
+                            icon.anchorMin = Vector2.zero;
+                            icon.anchorMax = Vector2.one;
+                            icon.offsetMin = new Vector2(6f, 8f);
+                            icon.offsetMax = new Vector2(-6f, -4f);
+                            var image = icon.gameObject.AddComponent<Image>();
+                            image.preserveAspect = true;
+                            image.raycastTarget = false;
+                            icons[i] = image;
+
+                            // Подпись (знак мастерства) — поверх картинки, в правом нижнем углу.
+                            var label = slots[i].Label;
+                            if (label != null)
+                            {
+                                icon.SetSiblingIndex(label.transform.GetSiblingIndex());
+                                label.alignment = TextAlignmentOptions.BottomRight;
+                                label.margin = new Vector4(0f, 0f, 10f, 6f);
+                            }
+                        }
+
+                        view.EditorSetupIcons(icons);
+                        changed = true;
+                    }
+
+                    if (changed)
+                        PrefabUtility.SaveAsPrefabAsset(root, path);
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+            }
+        }
+
         private static bool IsPlainBackground(GameObject root, Image image)
         {
             if (image.sprite != null || image.gameObject == root || PrefabUtility.IsPartOfPrefabInstance(image))
@@ -1243,6 +1306,7 @@ namespace Zonk.Editor.Setup
             UpgradePlainBackgrounds();
             UpgradeCampaignInfoText();
             UpgradeProfileTalentsBadge();
+            UpgradeDiceLoadoutIcons();
             AssetDatabase.SaveAssets();
 
             // Обычная кость без иконки: снять только её (принятые иконки остальных не трогаются).

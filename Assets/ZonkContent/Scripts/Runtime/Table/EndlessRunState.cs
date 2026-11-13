@@ -288,8 +288,16 @@ namespace Zonk.Table
                     .Append(T("run.newRule")).Append(' ').Append(RuleTexts.Describe(floor.NewRule, T, Language)).Append("</color>");
             }
 
-            if (RuleTexts.HasAny(floor.SharedRules))
-                body.Append("\n\n").Append(T("campaign.rules")).Append('\n').Append(RuleTexts.List(floor.SharedRules, T, Language));
+            // Общий список — без нового правила: оно уже выше красной строкой (раньше было написано дважды).
+            var otherRules = new List<MatchModifier>();
+            for (var i = 0; i < floor.SharedRules.Count; i++)
+            {
+                if (floor.SharedRules[i] != null && floor.SharedRules[i] != floor.NewRule)
+                    otherRules.Add(floor.SharedRules[i]);
+            }
+
+            if (RuleTexts.HasAny(otherRules))
+                body.Append("\n\n").Append(T("campaign.rules")).Append('\n').Append(RuleTexts.List(otherRules, T, Language));
 
             var shop = _run.NextShopFloor();
             if (shop > 0)

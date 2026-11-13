@@ -15,6 +15,9 @@ namespace Zonk.UI.Views
     {
         [SerializeField] private UiButtonView[] _slots = new UiButtonView[6];
 
+        [Tooltip("Картинка кости на каждой кнопке (DieConfig.Icon) вместо названия. Пусто (старый префаб) — названия словами")]
+        [SerializeField] private UnityEngine.UI.Image[] _icons = new UnityEngine.UI.Image[0];
+
         private readonly List<DieConfig> _dice = new List<DieConfig>();
         private List<DieConfig> _available;
         private int _maxSpecial;
@@ -29,6 +32,14 @@ namespace Zonk.UI.Views
         public void EditorSetup(UiButtonView[] slots)
         {
             _slots = slots;
+        }
+
+        public UiButtonView[] EditorSlots => _slots;
+        public bool HasIcons => _icons != null && _icons.Length == _slots.Length && _icons.Length > 0 && _icons[0] != null;
+
+        public void EditorSetupIcons(UnityEngine.UI.Image[] icons)
+        {
+            _icons = icons;
         }
 #endif
 
@@ -111,7 +122,21 @@ namespace Zonk.UI.Views
             for (var i = 0; i < _slots.Length; i++)
             {
                 var die = i < _dice.Count ? _dice[i] : null;
-                _slots[i].SetText(die != null && _localization != null ? _localization.Get(die.NameKey) + MasteryMark(die) : "?");
+                // Картинка кости вместо слова «Обычная» ×6 (решение автора 13.11); на кнопке остаётся только знак мастерства.
+                var icon = _icons != null && i < _icons.Length ? _icons[i] : null;
+                if (icon != null && die != null && die.Icon != null)
+                {
+                    icon.sprite = die.Icon;
+                    icon.gameObject.SetActive(true);
+                    _slots[i].SetText(MasteryMark(die).Trim());
+                }
+                else
+                {
+                    if (icon != null)
+                        icon.gameObject.SetActive(false);
+                    _slots[i].SetText(die != null && _localization != null ? _localization.Get(die.NameKey) + MasteryMark(die) : "?");
+                }
+
                 _slots[i].SetColor(die != null && die.IsSpecial
                     ? Color.Lerp(UiColors.ButtonMuted, die.MarkerColor, 0.6f)
                     : UiColors.ButtonMuted);
