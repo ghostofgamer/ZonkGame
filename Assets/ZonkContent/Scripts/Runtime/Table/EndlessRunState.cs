@@ -565,11 +565,11 @@ namespace Zonk.Table
 
         /// <summary>
         /// Тактика — само слово цветом тактики, без подложки: полоса поверх белых букв выглядела «цветным квадратиком на
-        /// словах» (тест автора 13.11). Цвет чуть светлее палитры, тёмный контур шрифта карточки держит его на любом фоне.
+        /// словах» (тест автора 13.11). Цвета тактик подобраны не в тон карточкам редкости, тёмный контур шрифта карточки держит его на любом фоне.
         /// </summary>
         private static void Plaque(StringBuilder text, string word, Color color)
         {
-            color = Color.Lerp(color, Color.white, 0.25f);
+            color = Color.Lerp(color, Color.white, 0.1f);
             text.Append("<size=78%><color=#").Append(ColorUtility.ToHtmlStringRGB(color)).Append('>')
                 .Append(word.ToUpperInvariant()).Append("</color></size>");
         }

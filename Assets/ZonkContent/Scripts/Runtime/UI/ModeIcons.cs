@@ -22,6 +22,13 @@ namespace Zonk.UI
         public static void AppendHearts(StringBuilder text, int have, int max)
         {
             have = Mathf.Max(0, have);
+            // Ни одного сердца (последний шанс: следующий проигрыш — конец) — серое разбитое и «0», а не пустота.
+            if (have == 0 && max <= 0)
+            {
+                AppendCount(text, HeartBroken, UiColors.HeartLost, 0);
+                return;
+            }
+
             if (have > MaxDrawn || max > MaxDrawn)
             {
                 AppendCount(text, Heart, UiColors.Heart, have);

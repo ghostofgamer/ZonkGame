@@ -46,11 +46,11 @@ namespace Zonk.UI
         public Color Save = new Color(1f, 0.55f, 0.25f, 1f);
         public Color Token = new Color(1f, 0.82f, 0.35f, 1f);
 
-        [Header("Тактики находок забега: плашка на карточке")]
-        public Color TacticRisky = new Color(0.9f, 0.3f, 0.25f, 1f);
-        public Color TacticCareful = new Color(0.3f, 0.55f, 0.95f, 1f);
-        public Color TacticDice = new Color(0.78f, 0.62f, 0.4f, 1f);
-        public Color TacticLucky = new Color(0.35f, 0.75f, 0.4f, 1f);
+        [Header("Тактики находок забега: цвет слова на карточке (не совпадать с цветами редкости: серый, синий, фиолетовый, золотой)")]
+        public Color TacticRisky = new Color(1f, 0.36f, 0.29f, 1f);
+        public Color TacticCareful = new Color(0.22f, 0.92f, 0.8f, 1f);
+        public Color TacticDice = new Color(1f, 0.93f, 0.78f, 1f);
+        public Color TacticLucky = new Color(0.6f, 0.95f, 0.3f, 1f);
 
         public Color TacticColor(Zonk.Configs.RunTactic tactic)
         {
