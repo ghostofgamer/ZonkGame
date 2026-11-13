@@ -157,6 +157,9 @@ namespace Zonk.Progress
         /// <summary>Сколько раз продолжали за рекламу в этом забеге (старое ReviveUsed — как 1).</summary>
         public int RevivesUsed;
 
+        /// <summary>Идёт партия этажа: стоит с начала партии до победы или поражения. Игру закрыли посреди — поражение при входе.</summary>
+        public bool MatchInProgress;
+
         /// <summary>Бесплатные перебросы находок (таланты) на забег.</summary>
         public int FreeRerolls;
 
@@ -240,6 +243,9 @@ namespace Zonk.Progress
 
         /// <summary>Сколько бесплатных продолжений (таланты) использовано в попытке.</summary>
         public int FreeRevivesUsed;
+
+        /// <summary>Идёт партия этажа: стоит с начала партии до победы или поражения. Игру закрыли посреди — поражение при входе.</summary>
+        public bool MatchInProgress;
     }
 
     /// <summary>Для аналитики: сколько раз запускали игру (первый запуск — новый игрок), попытки кампании.</summary>

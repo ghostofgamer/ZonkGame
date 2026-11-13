@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Base.Services.Saves;
+using Cysharp.Threading.Tasks;
 using Zonk.Configs;
 
 namespace Zonk.Progress
@@ -103,10 +104,28 @@ namespace Zonk.Progress
             _saves.RequestSave();
         }
 
+        /// <summary>Партия этажа началась и ещё не кончилась (метка в сохранении).</summary>
+        public bool MatchInProgress => IsActive && Data.MatchInProgress;
+
+        /// <summary>Начало партии этажа: метка пишется сразу. Закрыли игру посреди — при входе засчитается поражение.</summary>
+        public void BeginMatch()
+        {
+            Data.MatchInProgress = true;
+            _saves.SaveNowAsync().Forget();
+        }
+
+        /// <summary>Партия сорвалась из-за ошибки игры (не игрока): без поражения.</summary>
+        public void CancelMatch()
+        {
+            Data.MatchInProgress = false;
+            _saves.RequestSave();
+        }
+
         public TowerWin OnWin()
         {
             var config = Config;
             var data = Data;
+            data.MatchInProgress = false;
             var index = data.Floor;
             var win = new TowerWin { Floor = index + 1, FirstClear = !data.Cleared.Contains(index) };
 
@@ -160,6 +179,7 @@ namespace Zonk.Progress
         public int OnLoss()
         {
             var data = Data;
+            data.MatchInProgress = false;
             data.Hearts = Math.Max(0, data.Hearts - 1);
             _saves.RequestSave();
             return data.Hearts;
@@ -179,6 +199,7 @@ namespace Zonk.Progress
         public void EndAttempt()
         {
             Data.Active = false;
+            Data.MatchInProgress = false;
             _saves.RequestSave();
         }
     }

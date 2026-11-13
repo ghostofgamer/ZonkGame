@@ -73,13 +73,17 @@ namespace Zonk.Table
 
             while (true)
             {
-                // Попытка с 0 сердец (игру закрыли на итогах или вопросе о рекламе): продолжить за рекламу, если можно,
-                // иначе попытка окончена — следующая с рубежа (тест автора 13.11).
-                if (_tower.IsActive && _tower.Hearts <= 0 && !await TryReviveAsync(ct))
+                // Защита от лазеек (тест автора 13.11): игру закрыли посреди партии — поражение; сердца кончились, а попытка
+                // не закрыта — играть нельзя, только продолжить за рекламу или закончить попытку. «Назад» — тот же выбор потом.
+                if (_tower.MatchInProgress)
                 {
-                    _tower.EndAttempt();
-                    await Toast.ShowAsync(_kit, _table.UiRoot, T("tower.attemptOver", _tower.Checkpoint + 1), UiColors.Gold, 1.6f, ct);
+                    var left = _tower.OnLoss();
+                    await Toast.ShowAsync(_kit, _table.UiRoot, T("run.matchInterrupted") + "\n" +
+                        (left > 0 ? T("run.heartLost", left) : T("run.noHearts")), UiColors.Bad, 2f, ct);
                 }
+
+                if (_tower.IsActive && _tower.Hearts <= 0 && !await ResolveHeartsOutAsync(ct))
+                    return TableStateIds.Menu;
 
                 var choice = await ShowLobbyAsync(ct);
                 if (choice == ChallengeChoice.Back)
@@ -173,13 +177,25 @@ namespace Zonk.Table
                 if (await ShowFloorAsync(index, floor, rules, ct) != ChallengeChoice.Primary)
                     return;
 
-                var result = await _match.PlayAsync(new ModeMatchSetup
+                // Метка «идёт партия» (закрыли игру посреди — поражение при входе), выход в меню — поражение, сбой игры — без.
+                _tower.BeginMatch();
+                ModeMatchResult result;
+                try
                 {
-                    Mode = TableStateIds.Tower,
-                    Opponent = floor.Opponent,
-                    Target = floor.Target,
-                    SharedRules = rules,
-                }, ct);
+                    result = await _match.PlayAsync(new ModeMatchSetup
+                    {
+                        Mode = TableStateIds.Tower,
+                        Opponent = floor.Opponent,
+                        Target = floor.Target,
+                        SharedRules = rules,
+                        ExitCountsAsLoss = true,
+                    }, ct);
+                }
+                catch (System.Exception e) when (!(e is System.OperationCanceledException))
+                {
+                    _tower.CancelMatch();
+                    throw;
+                }
 
                 _analytics?.TowerFloor(index + 1, result.Won);
                 if (result.Won)
@@ -281,6 +297,58 @@ namespace Zonk.Table
         }
 
         private int Talent(TalentEffect effect) => _talents != null ? (int)System.Math.Round(_talents.Value(effect)) : 0;
+
+        /// <summary>
+        /// Попытка с 0 сердец (не закрыта: игру закрыли на итогах или на вопросе о рекламе). Играть нельзя: бесплатное
+        /// продолжение (талант), продолжить за рекламу (если на этом отрезке ещё не брали и реклама готова) или закончить
+        /// попытку. Продолжений нет — попытка окончена сразу. false — «Назад»: в следующий раз тот же выбор.
+        /// </summary>
+        private async UniTask<bool> ResolveHeartsOutAsync(CancellationToken ct)
+        {
+            while (_tower.IsActive && _tower.Hearts <= 0)
+            {
+                if (_tower.CanReviveFree(Talent(TalentEffect.TowerFreeRevives)))
+                {
+                    _tower.ReviveFree();
+                    await Toast.ShowAsync(_kit, _table.UiRoot, T("tower.freeRevive"), UiColors.Gold, 1.1f, ct);
+                    return true;
+                }
+
+                if (!_tower.CanRevive)
+                {
+                    await EndAttemptAsync(ct);
+                    return true;
+                }
+
+                var adReady = _rewards.CanOffer;
+                var body = T("tower.outBody", _tower.FloorIndex + 1, _tower.Checkpoint + 1) +
+                           (adReady ? string.Empty : "\n\n" + T("mode.adNotReady"));
+                var choice = await ModeWindows.AskAsync(_ui, T("run.noHearts"), null, body,
+                    adReady ? T("mode.reviveForAd") : T("tower.endAttempt"), adReady ? T("tower.endAttempt") : null, T("ui.back"), ct);
+                if (choice == ChallengeChoice.Back)
+                    return false;
+
+                var end = adReady ? choice == ChallengeChoice.Secondary : choice == ChallengeChoice.Primary;
+                if (end)
+                {
+                    await EndAttemptAsync(ct);
+                    return true;
+                }
+
+                var outcome = await _rewards.RequestAsync(RevivePlacement, ct);
+                if (outcome.IsGranted())
+                    _tower.Revive();
+            }
+
+            return true;
+        }
+
+        private async UniTask EndAttemptAsync(CancellationToken ct)
+        {
+            _analytics?.TowerAttemptOver(_tower.FloorIndex + 1);
+            _tower.EndAttempt();
+            await Toast.ShowAsync(_kit, _table.UiRoot, T("tower.attemptOver", _tower.Checkpoint + 1), UiColors.Gold, 1.6f, ct);
+        }
 
         private async UniTask<bool> TryReviveAsync(CancellationToken ct)
         {

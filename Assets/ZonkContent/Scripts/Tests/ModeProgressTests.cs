@@ -468,6 +468,57 @@ namespace Zonk.Tests
         }
 
         [Test]
+        public void RunMatchMarkClearsOnResultAndEnd()
+        {
+            var run = NewRun();
+            run.StartNew(new DieConfig[6], 42);
+            run.BeginMatch();
+            Assert.IsTrue(run.MatchInProgress, "closing the game now must count as a loss on return");
+            run.OnLoss();
+            Assert.IsFalse(run.MatchInProgress);
+
+            run.BeginMatch();
+            run.OnWin();
+            Assert.IsFalse(run.MatchInProgress);
+
+            run.BeginMatch();
+            run.CancelMatch();
+            Assert.IsFalse(run.MatchInProgress, "a game error is not the player's loss");
+
+            run.BeginMatch();
+            run.EndRun();
+            Assert.IsFalse(run.MatchInProgress);
+        }
+
+        [Test]
+        public void RunOutOfHeartsCannotReviveWithoutRevivesLeft()
+        {
+            var run = NewRun();
+            run.StartNew(new DieConfig[6], 42);
+            while (run.Hearts > 0)
+                run.OnLoss();
+
+            Assert.IsTrue(run.IsActive, "the run stays open until the player answers (ad or end)");
+            Assert.IsTrue(run.CanRevive, "first revive is available");
+            run.Revive();
+            Assert.AreEqual(1, run.Hearts);
+        }
+
+        [Test]
+        public void TowerMatchMarkClearsOnResult()
+        {
+            var tower = new TowerProgress(_saves, _config);
+            tower.StartAttempt();
+            tower.BeginMatch();
+            Assert.IsTrue(tower.MatchInProgress);
+            tower.OnLoss();
+            Assert.IsFalse(tower.MatchInProgress);
+            tower.BeginMatch();
+            tower.OnWin();
+            Assert.IsFalse(tower.MatchInProgress);
+        }
+
+        [Test]
         public void TowerRefillsHeartsAndReviveAtCheckpoint()
         {
             var tower = new TowerProgress(_saves, _config);

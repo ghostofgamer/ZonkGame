@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Base.Services.Saves;
+using Cysharp.Threading.Tasks;
 using Zenject;
 using Zonk.Configs;
 using Zonk.Core.Modes;
@@ -435,10 +436,31 @@ namespace Zonk.Progress
         }
 
         /// <summary>Этаж пройден: награды, жетоны, сердце за стража, рекорд, рубежи, следующий этаж и находки на выбор.</summary>
+        /// <summary>Партия этажа началась и ещё не кончилась (метка в сохранении).</summary>
+        public bool MatchInProgress => Data.Active && Data.MatchInProgress;
+
+        /// <summary>
+        /// Начало партии этажа: метка «идёт партия» пишется сразу (не через 30 с). Закрыли игру посреди партии — при входе
+        /// в режим засчитается поражение (EndlessRunState), иначе закрытие спасало бы сердце.
+        /// </summary>
+        public void BeginMatch()
+        {
+            Data.MatchInProgress = true;
+            _saves.SaveNowAsync().Forget();
+        }
+
+        /// <summary>Партия сорвалась из-за ошибки игры (не игрока): без поражения.</summary>
+        public void CancelMatch()
+        {
+            Data.MatchInProgress = false;
+            _saves.RequestSave();
+        }
+
         public RunWin OnWin()
         {
             var config = Config;
             var data = Data;
+            data.MatchInProgress = false;
             var floor = Math.Max(1, data.Floor);
             var elite = CurrentPath == RunPath.Elite;
             var win = new RunWin
@@ -499,6 +521,7 @@ namespace Zonk.Progress
         public RunLoss OnLoss()
         {
             var data = Data;
+            data.MatchInProgress = false;
             RunLoss loss;
             if (data.Shields > 0)
             {
@@ -538,6 +561,7 @@ namespace Zonk.Progress
         {
             var data = Data;
             data.Active = false;
+            data.MatchInProgress = false;
             data.Offers.Clear();
             ResetOfferFlags(data);
             _saves.RequestSave();

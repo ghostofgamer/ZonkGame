@@ -86,10 +86,17 @@ namespace Zonk.Table
 
             while (true)
             {
-                // Забег с 0 сердец: проигрыш записан, а до конца забега не дошло (игру закрыли на итогах или вопросе
-                // о рекламе). Доиграть начатое: продолжить за рекламу, если можно, иначе забег окончен (тест автора 13.11).
-                if (_run.IsActive && _run.Hearts <= 0 && !await TryReviveAsync(ct))
-                    await EndRunAsync(ct);
+                // Защита от лазеек (тест автора 13.11): игру закрыли посреди партии — поражение; сердца кончились, а забег
+                // не закрыт (закрыли на итогах или на вопросе о рекламе) — играть нельзя, только продолжить за рекламу или
+                // закончить забег. «Назад» оставляет как есть: в следующий раз тот же выбор.
+                if (_run.MatchInProgress)
+                {
+                    var interrupted = _run.OnLoss();
+                    await Toast.ShowAsync(_kit, _table.UiRoot, T("run.matchInterrupted") + "\n" + LossNote(interrupted), UiColors.Bad, 2f, ct);
+                }
+
+                if (_run.IsActive && _run.Hearts <= 0 && !await ResolveHeartsOutAsync(ct))
+                    return TableStateIds.Menu;
 
                 var choice = await ShowLobbyAsync(ct);
                 if (choice == ChallengeChoice.Back)
@@ -168,21 +175,34 @@ namespace Zonk.Table
                 if (await ShowFloorAsync(floor, ct) != ChallengeChoice.Primary)
                     return;
 
-                var result = await _match.PlayAsync(new ModeMatchSetup
+                // Метка «идёт партия» — до старта: закрыли игру посреди — при входе поражение. Выход в меню из паузы — тоже
+                // поражение (ExitCountsAsLoss). Сбой игры — не вина игрока: метка снимается без поражения.
+                _run.BeginMatch();
+                ModeMatchResult result;
+                try
                 {
-                    Mode = TableStateIds.EndlessRun,
-                    Opponent = floor.Opponent,
-                    EnemyDice = floor.EnemyDice,
-                    EnemyAi = floor.EnemyAi,
-                    PlayerDice = floor.PlayerDice,
-                    Target = floor.Target,
-                    SharedRules = floor.SharedRules,
-                    PlayerModifiers = floor.PlayerModifiers,
-                    EnemyModifiers = floor.EnemyModifiers,
-                    EnemyScoreNote = PowerNote(floor.EnemyPower),
-                    PlayerStartScore = floor.PlayerStartScore,
-                    PlayerZonkSaves = floor.PlayerZonkSaves,
-                }, ct);
+                    result = await _match.PlayAsync(new ModeMatchSetup
+                    {
+                        Mode = TableStateIds.EndlessRun,
+                        Opponent = floor.Opponent,
+                        EnemyDice = floor.EnemyDice,
+                        EnemyAi = floor.EnemyAi,
+                        PlayerDice = floor.PlayerDice,
+                        Target = floor.Target,
+                        SharedRules = floor.SharedRules,
+                        PlayerModifiers = floor.PlayerModifiers,
+                        EnemyModifiers = floor.EnemyModifiers,
+                        EnemyScoreNote = PowerNote(floor.EnemyPower),
+                        PlayerStartScore = floor.PlayerStartScore,
+                        PlayerZonkSaves = floor.PlayerZonkSaves,
+                        ExitCountsAsLoss = true,
+                    }, ct);
+                }
+                catch (Exception e) when (!(e is OperationCanceledException))
+                {
+                    _run.CancelMatch();
+                    throw;
+                }
 
                 var players = result.Outcome.Match != null ? result.Outcome.Match.Players : null;
                 if (players != null && players.Count > 0)
@@ -696,6 +716,43 @@ namespace Zonk.Table
         }
 
         /// <summary>Сердца кончились: продолжить за рекламу (до MaxRevives раз за забег, со второго — с глубины).</summary>
+        /// <summary>
+        /// Забег с 0 сердец (не закрыт: игру закрыли на итогах или на вопросе о рекламе). Играть нельзя: продолжить за рекламу
+        /// (если продолжения ещё есть и реклама готова) или закончить забег. Продолжений не осталось — забег окончен сразу.
+        /// false — игрок нажал «Назад»: забег остаётся как есть, в следующий раз тот же выбор.
+        /// </summary>
+        private async UniTask<bool> ResolveHeartsOutAsync(CancellationToken ct)
+        {
+            while (_run.IsActive && _run.Hearts <= 0)
+            {
+                if (!_run.CanRevive)
+                {
+                    await EndRunAsync(ct);
+                    return true;
+                }
+
+                var adReady = _rewards.CanOffer;
+                var body = T("run.outBody", _run.Floor) + (adReady ? string.Empty : "\n\n" + T("mode.adNotReady"));
+                var choice = await ModeWindows.AskAsync(_ui, T("run.noHearts"), null, body,
+                    adReady ? T("mode.reviveForAd") : T("run.endRun"), adReady ? T("run.endRun") : null, T("ui.back"), ct);
+                if (choice == ChallengeChoice.Back)
+                    return false;
+
+                var end = adReady ? choice == ChallengeChoice.Secondary : choice == ChallengeChoice.Primary;
+                if (end)
+                {
+                    await EndRunAsync(ct);
+                    return true;
+                }
+
+                var outcome = await _rewards.RequestAsync(RevivePlacement, ct);
+                if (outcome.IsGranted())
+                    _run.Revive();
+            }
+
+            return true;
+        }
+
         private async UniTask<bool> TryReviveAsync(CancellationToken ct)
         {
             if (!await ModeWindows.TryReviveAsync(_run.CanRevive, RevivePlacement, _ui, _rewards, _kit, ct))

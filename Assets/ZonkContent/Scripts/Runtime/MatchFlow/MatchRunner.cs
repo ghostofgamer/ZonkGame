@@ -89,6 +89,12 @@ namespace Zonk.MatchFlow
             _ui = ui;
         }
 
+        /// <summary>
+        /// «Выйти в меню» в паузе — поражение (сдача), а не выход без результата. Ставит режим с сердцами (ModeMatch) на время
+        /// своей партии: забег и башня, иначе выход спасал бы сердце. Кампания и игра вдвоём — false.
+        /// </summary>
+        public bool ExitCountsAsLoss { get; set; }
+
         public async UniTask<MatchOutcome> RunAsync(MatchSettings settings, IReadOnlyList<MatchParticipant> participants,
             CancellationToken ct)
         {
@@ -623,8 +629,10 @@ namespace Zonk.MatchFlow
             if (choice == PauseChoice.Resume || ct.IsCancellationRequested)
                 return;
 
-            outcome.Surrendered = choice == PauseChoice.Surrender;
-            outcome.Abandoned = choice == PauseChoice.ExitToMenu;
+            // В режимах с сердцами (забег, башня) выход в меню — поражение: иначе проигрывающий выходил и переигрывал этаж
+            // без потери сердца (тест автора 13.11). В кампании выход по-прежнему без поражения.
+            outcome.Surrendered = choice == PauseChoice.Surrender || (choice == PauseChoice.ExitToMenu && ExitCountsAsLoss);
+            outcome.Abandoned = choice == PauseChoice.ExitToMenu && !ExitCountsAsLoss;
             match.Cancel();
         }
 
@@ -667,7 +675,7 @@ namespace Zonk.MatchFlow
                             await ShowRulesAsync(ct);
                             break;
                         case PauseChoice.ExitToMenu:
-                            if (await ConfirmWindow.AskAsync(_ui, _kit.T(vsAi ? "match.exitConfirm" : "match.exitConfirmHotSeat"), ct))
+                            if (await ConfirmWindow.AskAsync(_ui, _kit.T(ExitCountsAsLoss ? "match.exitConfirmLoss" : vsAi ? "match.exitConfirm" : "match.exitConfirmHotSeat"), ct))
                                 return choice;
                             break;
                         case PauseChoice.Surrender:

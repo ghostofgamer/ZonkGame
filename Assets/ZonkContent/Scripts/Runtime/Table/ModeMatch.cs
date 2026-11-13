@@ -47,6 +47,9 @@ namespace Zonk.Table
         /// <summary>Надпись множителя очков врага на его табличке и в очках хода («×0,97»); пусто — нет.</summary>
         public string EnemyScoreNote;
 
+        /// <summary>Режим с сердцами (забег, башня): «Выйти в меню» в партии — поражение (MatchRunner.ExitCountsAsLoss).</summary>
+        public bool ExitCountsAsLoss;
+
         /// <summary>Игрок ходит первым (партия обучения). Иначе первый ход случайный.</summary>
         public bool PlayerFirst;
 
@@ -133,10 +136,12 @@ namespace Zonk.Table
             MatchOutcome outcome;
             try
             {
+                _runner.ExitCountsAsLoss = setup.ExitCountsAsLoss;
                 outcome = await _runner.RunAsync(settings, players, ct);
             }
             finally
             {
+                _runner.ExitCountsAsLoss = false;
                 _platform.NotifyGameplayStop();
             }
 
