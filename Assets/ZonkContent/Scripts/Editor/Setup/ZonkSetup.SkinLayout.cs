@@ -713,14 +713,15 @@ namespace Zonk.Editor.Setup
         }
 
         /// <summary>
-        /// Профиль: золотая звезда Star_Gold слева на вкладке «Таланты» — качается и пульсирует (UiSway), видна, пока есть
+        /// Профиль: золотисто-оранжевый «плюс» UI_Icon_PlusGold (zonk_ui.py) слева на вкладке «Таланты» — покачивается туда-сюда и слегка «дышит» (UiSway), виден, пока есть
         /// свободные очки (ProfileWindow.RefreshTalentsTab). Решение автора 13.11: не красный «!», а жёлтое и живое, крупнее.
         /// Повторный запуск ничего не меняет.
         /// </summary>
         private static void UpgradeProfileTalentsBadge()
         {
             var path = Prefabs + "/UI/ProfileWindow.prefab";
-            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(Root + "/Art/Sprites/Star_Gold.png");
+            var spritePath = Root + "/Art/Sprites/UI_Icon_PlusGold.png";
+            var sprite = System.IO.File.Exists(spritePath) ? SpriteAt(spritePath) : null;
             if (IsLocked(path) || sprite == null || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
                 return;
 
@@ -729,20 +730,36 @@ namespace Zonk.Editor.Setup
             {
                 var window = root.GetComponent<Zonk.UI.Windows.ProfileWindow>();
                 var tab = window != null ? window.TalentsTabTransform : null;
-                if (tab == null || window.HasTalentsBadge)
+                if (tab == null)
                     return;
+
+                // Уже есть (первый вариант — золотая звезда): заменить картинку и анимацию на «плюс».
+                if (window.HasTalentsBadge)
+                {
+                    var old = window.TalentsBadgeObject.GetComponent<Image>();
+                    if (old == null || old.sprite == sprite)
+                        return;
+                    old.sprite = sprite;
+                    ((RectTransform)old.transform).sizeDelta = new Vector2(56f, 56f);
+                    var oldSway = old.GetComponent<UiSway>();
+                    if (oldSway == null)
+                        oldSway = old.gameObject.AddComponent<UiSway>();
+                    oldSway.EditorSetup(14f, 0f, 0.07f, 0.7f, 0f);
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+                    return;
+                }
 
                 var badge = UiRect("TalentsBadge", tab);
                 badge.anchorMin = badge.anchorMax = new Vector2(0f, 0.5f);
                 badge.pivot = new Vector2(0.5f, 0.5f);
                 badge.anchoredPosition = new Vector2(34f, 2f);
-                badge.sizeDelta = new Vector2(58f, 58f);
+                badge.sizeDelta = new Vector2(56f, 56f);
                 var image = badge.gameObject.AddComponent<Image>();
                 image.sprite = sprite;
                 image.preserveAspect = true;
                 image.raycastTarget = false;
-                // Качание ±12°, пульс 14%, чуть больше двух раз в секунду: заметно, но не мельтешит.
-                badge.gameObject.AddComponent<UiSway>().EditorSetup(12f, 0f, 0.14f, 1.1f, 0f);
+                // Покачивание ±14° и лёгкое «дыхание» 7%, неспешно: заметно, но не мельтешит.
+                badge.gameObject.AddComponent<UiSway>().EditorSetup(14f, 0f, 0.07f, 0.7f, 0f);
                 badge.gameObject.SetActive(false);
                 window.EditorSetupTalentsBadge(badge.gameObject);
                 PrefabUtility.SaveAsPrefabAsset(root, path);

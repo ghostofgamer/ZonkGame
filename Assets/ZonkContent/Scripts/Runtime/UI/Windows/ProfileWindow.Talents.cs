@@ -48,6 +48,7 @@ namespace Zonk.UI.Windows
 
 #if UNITY_EDITOR
         public bool HasTalentsBadge => _talentsBadge != null;
+        public GameObject TalentsBadgeObject => _talentsBadge;
         public Transform TalentsTabTransform => _talentsTab != null ? _talentsTab.transform : null;
 
         public void EditorSetupTalentsBadge(GameObject badge)

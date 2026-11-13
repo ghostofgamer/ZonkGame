@@ -296,6 +296,21 @@ def close_icon():
                    (INK, smooth(0, cross - 5)), (np.array([1.0, 1.0, 1.0]), smooth(0, cross)))
 
 
+def plus_icon_gold():
+    """«Есть что потратить» на вкладке талантов 128×128: тот же плюс, круг золотисто-оранжевый (не красный — не ошибка)."""
+    size = 128
+    x, y = grid(size, size)
+    circle = np.hypot(x - 61, y - 59) - 50
+    drop = np.hypot(x - 67, y - 66) - 50
+    plus = np.minimum(capsule(x, y, 61, 59 - 25, 61, 59 + 25, 9), capsule(x, y, 61 - 25, 59, 61 + 25, 59, 9))
+    shine = np.abs(np.hypot(x - 61, y - 59) - 38) - 3.5
+    shine = np.where((np.arctan2(y - 59, x - 61) > -2.7) & (np.arctan2(y - 59, x - 61) < -1.9), shine, 1e3)
+    gold = np.where((((x - 61) + (y - 59)) > 30)[..., None], np.array([0.93, 0.5, 0.08]), np.array([1.0, 0.72, 0.16]))
+    return compose((INK, smooth(0, drop)), (INK, smooth(0, circle)), (gold, smooth(-6, circle)),
+                   (np.array([1.0, 0.95, 0.7]), smooth(0, shine)),
+                   (INK, smooth(0, plus - 5)), (np.array([1.0, 1.0, 1.0]), smooth(0, plus)))
+
+
 def plus_icon():
     """Значок «есть свободные очки» 128×128: зелёный круг с контуром и тенью, белый плюс с контуром, блик."""
     size = 128
@@ -895,6 +910,7 @@ def main():
     save("Icon_RulesBook", rules_book())          # знак вопроса в самой картинке: кнопка без текста
     save("UI_Icon_Close", close_icon())          # закрыть окно: рисунок вместо символа «×» (он стоял не по центру)
     save("UI_Icon_Plus", plus_icon())            # свободные очки талантов у уровня игрока
+    save("UI_Icon_PlusGold", plus_icon_gold())   # то же на вкладке «Таланты» профиля (качается, ProfileWindow)
     save("Star_Gold", gold_star())
     save("Star_Gray", gray_star())
     save("Coin", coin_icon_v2())                 # v2 13.11: 256 px, без растра (старый coin_icon — 64 px, мылился)
@@ -912,7 +928,7 @@ def main():
 
 if __name__ == "__main__" and "--only" in sys.argv:
     # Только названные спрайты (через запятую): остальные не перерисовываются.
-    _map = {"Icon_RulesBook": rules_book, "UI_Icon_Close": close_icon, "UI_Icon_Plus": plus_icon, "Star_Gold": gold_star,
+    _map = {"Icon_RulesBook": rules_book, "UI_Icon_Close": close_icon, "UI_Icon_Plus": plus_icon, "UI_Icon_PlusGold": plus_icon_gold, "Star_Gold": gold_star,
             "Star_Gray": gray_star, "Coin": coin_icon_v2, "Energy": energy_icon_v2, "Trophy": trophy_icon,
             "Chest": chest_icon_v2, "ChestOpen": lambda: chest_icon_v2(True), "UI_Glow": glow_rays, "UI_Badge_Level": level_badge,
             "UI_Icon_Check": check_badge, "UI_Frame_Selected": selected_frame}
