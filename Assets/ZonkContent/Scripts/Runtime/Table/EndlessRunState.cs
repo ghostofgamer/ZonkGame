@@ -550,9 +550,13 @@ namespace Zonk.Table
 
             var stacks = _run.StacksOf(entry);
             var text = new StringBuilder();
-            // Редкость — белым словом над названием (карточка сама окрашена редкостью), тактика — цветной полосой.
-            text.Append("<size=66%>").Append(StarsText.Star).Append(' ')
-                .Append(T("run.rarity." + entry.Rarity.ToString().ToLowerInvariant()).ToUpperInvariant()).Append("</size>\n");
+            // Редкость — числом золотых звёзд (обычная ★, редкая ★★, эпическая ★★★, легендарная ★★★★) и белым словом:
+            // число звёзд читается на карточке любого цвета (карточка сама окрашена редкостью). Тактика — словом своего цвета.
+            text.Append("<size=74%><color=#").Append(ColorUtility.ToHtmlStringRGB(_palette.Gold)).Append('>');
+            for (var i = 0; i < RarityStars(entry.Rarity); i++)
+                text.Append(StarsText.Star);
+            text.Append("</color> ").Append(T("run.rarity." + entry.Rarity.ToString().ToLowerInvariant()).ToUpperInvariant())
+                .Append("</size>\n");
             text.Append("<b>").Append(T(entry.NameKey)).Append("</b>\n");
             if (entry.Tactic != RunTactic.General)
                 Plaque(text, T("run.tactic." + entry.Tactic.ToString().ToLowerInvariant()), _palette.TacticColor(entry.Tactic));
@@ -561,6 +565,18 @@ namespace Zonk.Table
             if (stacks > 0)
                 text.Append("\n<size=70%>").Append(T("run.stacked", stacks)).Append("</size>");
             return text.ToString();
+        }
+
+        /// <summary>Сколько звёзд у редкости: обычная 1, редкая 2, эпическая 3, легендарная 4 (порядок, не номер в enum).</summary>
+        private static int RarityStars(Rarity rarity)
+        {
+            switch (rarity)
+            {
+                case Rarity.Rare: return 2;
+                case Rarity.Epic: return 3;
+                case Rarity.Legendary: return 4;
+                default: return 1;
+            }
         }
 
         /// <summary>

@@ -21,7 +21,7 @@ namespace Zonk.Editor.Setup
         /// <summary>Имя в теге, файл, рисовалка (u, v от −1 до 1, v вверх → 0 пусто, 1 заливка, 2 тёмная деталь).</summary>
         private static readonly (string name, string file, Func<float, float, int> shape)[] TextIcons =
         {
-            ("star", Root + "/Art/Sprites/Star.png", null),
+            ("star", Root + "/Art/Sprites/Star.png", StarShape),
             ("heart", TextIconsFolder + "/Heart.png", HeartShape),
             ("heart_broken", TextIconsFolder + "/HeartBroken.png", HeartBrokenShape),
             ("shield", TextIconsFolder + "/Shield.png", ShieldShape),
@@ -36,9 +36,10 @@ namespace Zonk.Editor.Setup
 
             EnsureFolder(Root + "/Art/Sprites");
             EnsureFolder(TextIconsFolder);
+            // Звезда первой версии — белый силуэт без контура (на белом слове «недорисованная»): перерисовать с контуром.
             var starPath = TextIcons[0].file;
-            if (!File.Exists(starPath))
-                DrawStarIcon(starPath);
+            if (File.Exists(starPath) && !HasInk(starPath))
+                DrawTextIcon(starPath, StarShape);
             foreach (var icon in TextIcons)
             {
                 if (icon.shape != null && !File.Exists(icon.file))
@@ -171,20 +172,6 @@ namespace Zonk.Editor.Setup
             }
         }
 
-        private static void DrawStarIcon(string path)
-        {
-            var size = TextIconSize;
-            var pixels = new Color[size * size];
-            for (var y = 0; y < size; y++)
-            for (var x = 0; x < size; x++)
-            {
-                var inside = StarCoverage(x + 0.5f - size * 0.5f, y + 0.5f - size * 0.5f, size * 0.48f, size * 0.2f);
-                pixels[y * size + x] = new Color(1f, 1f, 1f, inside);
-            }
-
-            SavePng(path, TextureFrom(size, size, pixels));
-        }
-
         /// <summary>
         /// Значок по рисовалке: сглаживание 4×4 на пиксель, вокруг заливки тёмный контур (расширение формы на OutlineWidth).
         /// </summary>
@@ -252,6 +239,48 @@ namespace Zonk.Editor.Setup
         }
 
         // Рисовалки: 0 — пусто, 1 — заливка (красится цветом текста), 2 — тёмная деталь внутри.
+
+        /// <summary>Пятиконечная звезда (лучом вверх), чуть меньше клетки — место под контур.</summary>
+        private static int StarShape(float u, float v)
+        {
+            // Десять вершин: лучи (радиус 0.88) и впадины (0.40) через 36°, луч вверх; прямые грани.
+            var y = v + 0.06f;
+            var inside = false;
+            for (int i = 0, j = 9; i < 10; j = i++)
+            {
+                var ai = Mathf.PI * 0.5f + i * Mathf.PI / 5f;
+                var aj = Mathf.PI * 0.5f + j * Mathf.PI / 5f;
+                var ri = i % 2 == 0 ? 0.88f : 0.40f;
+                var rj = j % 2 == 0 ? 0.88f : 0.40f;
+                float xi = Mathf.Cos(ai) * ri, yi = Mathf.Sin(ai) * ri;
+                float xj = Mathf.Cos(aj) * rj, yj = Mathf.Sin(aj) * rj;
+                if ((yi > y) != (yj > y) && u < (xj - xi) * (y - yi) / (yj - yi) + xi)
+                    inside = !inside;
+            }
+
+            return inside ? 1 : 0;
+        }
+
+        /// <summary>Есть ли в картинке тёмный контур (непрозрачные тёмные пиксели).</summary>
+        private static bool HasInk(string path)
+        {
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                texture.LoadImage(File.ReadAllBytes(path));
+                foreach (var pixel in texture.GetPixels32())
+                {
+                    if (pixel.a > 200 && pixel.r < 60 && pixel.g < 60 && pixel.b < 60)
+                        return true;
+                }
+
+                return false;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
 
         private static bool InHeart(float u, float v)
         {
