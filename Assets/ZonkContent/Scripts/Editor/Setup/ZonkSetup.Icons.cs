@@ -114,7 +114,7 @@ namespace Zonk.Editor.Setup
                         camera.Render();
                         ResetIconCamera(camera);
                         var path = IconsFolder + "/" + config.Id + ".png";
-                        WriteRender(target, path);
+                        WriteRender(target, path, config is DieConfig);
                         written.Add(new KeyValuePair<Object, string>(config, path));
                         baked++;
                     }
@@ -328,14 +328,69 @@ namespace Zonk.Editor.Setup
             camera.transform.rotation = Quaternion.LookRotation(-direction, flat ? Vector3.forward : Vector3.up);
         }
 
-        private static void WriteRender(RenderTexture source, string path)
+        /// <param name="trim">Обрезать пустые поля до квадрата вокруг предмета (кости: кадр по описанной сфере оставлял
+        /// кубик на ~45% картинки, в ряду «Мои кости» он выходил мелким — решение автора 16.11).</param>
+        private static void WriteRender(RenderTexture source, string path, bool trim = false)
         {
             RenderTexture.active = source;
             var image = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false);
             image.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0);
             image.Apply();
+            if (trim)
+            {
+                var trimmed = TrimToSquare(image, IconTrimMargin);
+                Object.DestroyImmediate(image);
+                image = trimmed;
+            }
+
             File.WriteAllBytes(path, image.EncodeToPNG());
             Object.DestroyImmediate(image);
+        }
+
+        /// <summary>Поле вокруг обрезанного предмета, доля стороны.</summary>
+        private const float IconTrimMargin = 0.04f;
+
+        /// <summary>Квадрат вокруг непрозрачного с полем margin; центр — центр предмета. Пустая картинка — копия как есть.</summary>
+        private static Texture2D TrimToSquare(Texture2D image, float margin)
+        {
+            var w = image.width;
+            var h = image.height;
+            var pixels = image.GetPixels32();
+            int minX = w, minY = h, maxX = -1, maxY = -1;
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                if (pixels[y * w + x].a <= 12)
+                    continue;
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+
+            if (maxX < 0)
+                return Object.Instantiate(image);
+
+            var content = Mathf.Max(maxX - minX + 1, maxY - minY + 1);
+            var side = Mathf.Min(Mathf.Max(w, h), Mathf.CeilToInt(content * (1f + 2f * margin)));
+            var cx = (minX + maxX + 1) / 2;
+            var cy = (minY + maxY + 1) / 2;
+            var x0 = cx - side / 2;
+            var y0 = cy - side / 2;
+
+            var result = new Texture2D(side, side, TextureFormat.RGBA32, false);
+            var output = new Color32[side * side];
+            for (var y = 0; y < side; y++)
+            for (var x = 0; x < side; x++)
+            {
+                var sx = x0 + x;
+                var sy = y0 + y;
+                output[y * side + x] = sx >= 0 && sy >= 0 && sx < w && sy < h ? pixels[sy * w + sx] : new Color32(0, 0, 0, 0);
+            }
+
+            result.SetPixels32(output);
+            result.Apply();
+            return result;
         }
 
         private static void AssignIcon(Object config, string path)

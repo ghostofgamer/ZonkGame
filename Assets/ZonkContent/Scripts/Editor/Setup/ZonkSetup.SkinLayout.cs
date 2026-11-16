@@ -1307,6 +1307,8 @@ namespace Zonk.Editor.Setup
             UpgradeCampaignInfoText();
             UpgradeProfileTalentsBadge();
             UpgradeDiceLoadoutIcons();
+            UpgradeDiceLoadoutPlain();
+            UpgradeDiceLoadoutTiles();
             AssetDatabase.SaveAssets();
 
             // Обычная кость без иконки: снять только её (принятые иконки остальных не трогаются).

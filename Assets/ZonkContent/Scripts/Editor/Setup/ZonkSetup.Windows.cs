@@ -23,6 +23,7 @@ namespace Zonk.Editor.Setup
             "LoadingScreen", "RulesWindow", "MainMenuWindow", "SettingsWindow", "ConfirmWindow", "StoryWindow", "ResultsWindow",
             "HotSeatSetupWindow", "CampaignWindow", "ShopWindow", "MatchHudWindow", "QuestsWindow", "LeaderboardWindow", "TutorialTipWindow", "LanguageWindow",
             "ChallengeWindow", "PerkChoiceWindow", "ProfileWindow", "ChestWindow", "SeasonWindow", "DiceWindow", "PauseWindow",
+            "DiePickWindow",
         };
 
         private static UiConfig _ui;
@@ -60,6 +61,7 @@ namespace Zonk.Editor.Setup
             WindowPrefab<ChestWindow>("ChestWindow", popupIn, popupOut, true, BuildChestWindow);
             WindowPrefab<SeasonWindow>("SeasonWindow", popupIn, popupOut, true, BuildSeasonWindow);
             WindowPrefab<DiceWindow>("DiceWindow", slideBottom, slideOutBottom, false, BuildDiceWindow);
+            WindowPrefab<DiePickWindow>("DiePickWindow", popupIn, popupOut, true, BuildDiePick);
         }
 
         private static void WindowPrefab<T>(string name, UiTransitionConfig show, UiTransitionConfig hide, bool popup,

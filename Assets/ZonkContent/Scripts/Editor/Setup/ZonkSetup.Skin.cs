@@ -447,6 +447,8 @@ namespace Zonk.Editor.Setup
             UpgradeCampaignInfoText();
             UpgradeProfileTalentsBadge();
             UpgradeDiceLoadoutIcons();
+            UpgradeDiceLoadoutPlain();
+            UpgradeDiceLoadoutTiles();
         }
 
         private static void SkinPrefab(string path, List<KeyValuePair<Color, Color>> map)
