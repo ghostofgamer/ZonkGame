@@ -46,16 +46,32 @@ namespace Base.Editor
         [MenuItem("Base/Build/Test Panel/RuStore (Android APK)", priority = 42)]
         public static void BuildRuStoreTestPanel() => TryBuild(PlatformId.RuStore, true);
 
+        /// <summary>Define тестовой сборки: игра включает свои читы (мгновенная победа и т. п.). В обычную сборку не попадает.</summary>
+        public const string CheatsDefine = "GAME_CHEATS";
+
+        /// <summary>
+        /// Тестовая сборка игры с читами (define GAME_CHEATS): что включается — решает игра. Кладётся туда же, куда обычная
+        /// (Builds/&lt;площадка&gt;): перед выпуском пересобрать обычную. CLI: BuildYandexCheats, BuildVKGamesCheats, BuildRuStoreCheats.
+        /// </summary>
+        [MenuItem("Base/Build/Cheats/Yandex Games (WebGL)", priority = 60)]
+        public static void BuildYandexCheats() => Build(PlatformId.Yandex, true);
+
+        [MenuItem("Base/Build/Cheats/VK Games (WebGL)", priority = 61)]
+        public static void BuildVKGamesCheats() => Build(PlatformId.VKGames, true);
+
+        [MenuItem("Base/Build/Cheats/RuStore (Android APK)", priority = 62)]
+        public static void BuildRuStoreCheats() => Build(PlatformId.RuStore, true);
+
         /// <summary>Сборка из меню или CLI. В batchmode завершает Unity с кодом результата.</summary>
-        public static void Build(PlatformId platform)
+        public static void Build(PlatformId platform, bool cheats = false)
         {
-            var ok = TryBuild(platform);
+            var ok = TryBuild(platform, false, cheats);
             if (Application.isBatchMode)
                 EditorApplication.Exit(ok ? 0 : 1);
         }
 
         /// <summary>Сборка без выхода из Unity: для цепочек вроде "собрать и выложить".</summary>
-        public static bool TryBuild(PlatformId platform, bool testPanel = false)
+        public static bool TryBuild(PlatformId platform, bool testPanel = false, bool cheats = false)
         {
             if (testPanel && !File.Exists(TestPanelScene))
             {
@@ -96,6 +112,11 @@ namespace Base.Editor
                 locationPathName = location,
                 options = BuildOptions.None,
             };
+            if (cheats)
+            {
+                options.extraScriptingDefines = new[] { CheatsDefine };
+                Debug.LogWarning("[Base] CHEATS build (" + CheatsDefine + "): not for release, rebuild without cheats before publishing");
+            }
 
             var report = BuildPipeline.BuildPlayer(options);
             var summary = report.summary;

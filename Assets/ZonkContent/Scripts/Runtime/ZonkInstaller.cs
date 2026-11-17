@@ -51,6 +51,11 @@ namespace Zonk
 
             BindMonetization();
 
+#if GAME_CHEATS
+            // Тестовая сборка: мгновенный конец партии касанием тремя/четырьмя пальцами или F7/F8.
+            Container.BindInterfacesTo<Zonk.Utils.CheatInput>().AsSingle();
+#endif
+
             Container.Bind<ITalents>().To<Talents>().AsSingle();
             Container.Bind<IWallet>().To<Wallet>().AsSingle();
             Container.Bind<IInventory>().To<Inventory>().AsSingle();

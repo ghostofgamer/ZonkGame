@@ -158,8 +158,8 @@ namespace Zonk.MatchFlow
                 Application.focusChanged += OnFocusChanged;
                 _chat.Received += OnPhraseReceived;
 
-#if UNITY_EDITOR
-                // Меню Zonk/Tools/Cheats: мгновенная победа или поражение, чтобы проверять итоги, не играя партию.
+#if UNITY_EDITOR || GAME_CHEATS
+                // Меню Zonk/Tools/Cheats (в тестовой сборке — CheatInput): мгновенная победа или поражение, чтобы проверять итоги, не играя партию.
                 var forced = false;
                 void OnForceResult(bool localWins)
                 {
@@ -194,7 +194,7 @@ namespace Zonk.MatchFlow
                 {
                     // Исключение для режима — ниже, когда HUD уже закрыт.
                 }
-#if UNITY_EDITOR
+#if UNITY_EDITOR || GAME_CHEATS
                 catch (OperationCanceledException) when (forced && !ct.IsCancellationRequested)
                 {
                     outcome.Winner = match.Winner != null ? match.Winner.Index : -1;
@@ -203,7 +203,7 @@ namespace Zonk.MatchFlow
 #endif
                 finally
                 {
-#if UNITY_EDITOR
+#if UNITY_EDITOR || GAME_CHEATS
                     DebugCheats.MatchResultRequested -= OnForceResult;
 #endif
                     // Партия кончилась любым путём: окно паузы не должно остаться поверх итогов.

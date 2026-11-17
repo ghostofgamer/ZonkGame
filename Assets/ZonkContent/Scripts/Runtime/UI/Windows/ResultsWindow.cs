@@ -60,6 +60,9 @@ namespace Zonk.UI.Windows
         [Tooltip("Шаблон значка: вложенный префаб Parts/ResultBadge, неактивный")]
         [SerializeField] private ResultBadgeView _badgeTemplate;
 
+        [Tooltip("Колонка окна: ужимается целиком, если строки не влезают (кнопки остаются в окне). Нет — без подгонки")]
+        [SerializeField] private UiFitHeight _fit;
+
         private UiConfig _uiConfig;
         private readonly Choice<ResultsChoice> _choice = new Choice<ResultsChoice>();
 
@@ -89,6 +92,11 @@ namespace Zonk.UI.Windows
         {
             _badges = badges;
             _badgeTemplate = badgeTemplate;
+        }
+
+        public void EditorSetupFit(UiFitHeight fit)
+        {
+            _fit = fit;
         }
 #endif
 
@@ -179,6 +187,7 @@ namespace Zonk.UI.Windows
                 return;
 
             _nextGoal.gameObject.SetActive(!string.IsNullOrEmpty(text));
+            Relayout();
             if (!string.IsNullOrEmpty(text))
                 _nextGoal.Label.text = "<b><color=#" + ColorUtility.ToHtmlStringRGB(UiColors.Bad) + ">" + title + "</color></b>\n" + text;
         }
@@ -195,6 +204,7 @@ namespace Zonk.UI.Windows
             _badges.gameObject.SetActive(true);
             var badge = Instantiate(_badgeTemplate, _badges, false);
             badge.gameObject.SetActive(true);
+            Relayout();
             badge.Set(BadgeSprite(kind), BadgeColor(kind), title, detail);
         }
 
@@ -272,6 +282,7 @@ namespace Zonk.UI.Windows
             if (_stars != null)
             {
                 _stars.gameObject.SetActive(true);
+                Relayout();
                 _stars.Show(mask, count, _uiConfig);
                 return;
             }
@@ -288,6 +299,7 @@ namespace Zonk.UI.Windows
             if (_playerLevel != null)
             {
                 _playerLevel.gameObject.SetActive(true);
+                Relayout();
                 _playerLevel.PlayGain(gain, level);
                 return;
             }
@@ -322,10 +334,18 @@ namespace Zonk.UI.Windows
             return _choice.WaitAsync(ct);
         }
 
-        private static TMP_Text Spawn(TMP_Text template, RectTransform parent)
+        /// <summary>Строк стало больше: колонка проверит, влезает ли, и при надобности ужмётся (в ближайшем кадре).</summary>
+        private void Relayout()
+        {
+            if (_fit != null)
+                _fit.SetDirty();
+        }
+
+        private TMP_Text Spawn(TMP_Text template, RectTransform parent)
         {
             var copy = Instantiate(template, parent);
             copy.gameObject.SetActive(true);
+            Relayout();
             return copy;
         }
     }

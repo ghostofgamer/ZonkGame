@@ -3,10 +3,11 @@ namespace Zonk.Progress
     /// <summary>
     /// Проверка игры в редакторе (меню Zonk/Tools/Cheats): «Открыть всё» — все вещи магазина, главы, соперники и режимы
     /// считаются открытыми, сохранение игрока не меняется (выключил — всё как было). В сборке игры всегда выключено.
+    /// Мгновенный конец партии есть и в тестовой сборке с define GAME_CHEATS (`Base/Build/Cheats/…`, ввод — CheatInput).
     /// </summary>
     public static class DebugCheats
     {
-#if UNITY_EDITOR
+#if UNITY_EDITOR || GAME_CHEATS
         public const string UnlockAllKey = "Zonk.Cheats.UnlockAll";
         public const string NoPurchasesKey = "Zonk.Cheats.NoPurchases";
 

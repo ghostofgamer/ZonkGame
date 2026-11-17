@@ -234,8 +234,8 @@ namespace Zonk.Editor.Setup
             Asset<SeasonConfig>(SeasonsFolder + "/Season_1.asset", s =>
             {
                 Identity(s, "season_1", "season.s1.name");
-                s.Start = "2026-10-01";
-                s.End = "2026-11-12";
+                s.Start = "2026-11-17";
+                s.End = "2026-12-29";
                 s.PointsPerStep = 600;
                 s.PassProductId = "season_1_pass";
                 for (var step = 1; step <= 30; step++)

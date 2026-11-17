@@ -425,6 +425,7 @@ namespace Zonk.Editor.Setup
             UpgradeResultsLines();
             UpgradeWalletIcons();
             UpgradeResultsBadges();
+            UpgradeResultsFit();
             UpgradeCampaignBelowWallet();
             UpgradeButtonPress();
             UpgradeShopCardPart();

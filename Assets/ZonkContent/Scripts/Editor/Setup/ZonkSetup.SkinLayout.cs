@@ -377,6 +377,35 @@ namespace Zonk.Editor.Setup
         }
 
         /// <summary>
+        /// Итоги: колонка ужимается целиком (UiFitHeight), если строк, значков и полосы опыта больше, чем влезает в панель
+        /// (телефон 17.11: кнопки уходили под экран). Повторный запуск ничего не меняет.
+        /// </summary>
+        private static void UpgradeResultsFit()
+        {
+            var path = Prefabs + "/UI/ResultsWindow.prefab";
+            if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+                return;
+
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var window = root.GetComponent<Zonk.UI.Windows.ResultsWindow>();
+                var title = FindDeep(root.transform, "Title");
+                if (window == null || title == null || title.parent.GetComponent<UiFitHeight>() != null)
+                    return;
+
+                var fit = title.parent.gameObject.AddComponent<UiFitHeight>();
+                window.EditorSetupFit(fit);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                Debug.Log("[Zonk] ResultsWindow: column fits panel height");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
         /// Кошелёк значками: монета и молния перед числами вместо слов «Монеты:», «Энергия:» (Parts/Wallet, рисунки —
         /// Coin и Energy из zonk_ui.py). Повторный запуск ничего не меняет.
         /// </summary>
@@ -1290,6 +1319,7 @@ namespace Zonk.Editor.Setup
             UpgradeResultsLines();
             UpgradeWalletIcons();
             UpgradeResultsBadges();
+            UpgradeResultsFit();
             UpgradeCampaignBelowWallet();
             UpgradeButtonPress();
             UpgradeMainMenuFit();

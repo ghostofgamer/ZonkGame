@@ -537,8 +537,8 @@ namespace Zonk.Core.Match
             Phase = MatchPhase.AwaitingRoll;
         }
 
-#if UNITY_EDITOR
-        /// <summary>Только для проверки в редакторе: закончить партию победой игрока winner с разрывом margin очков.</summary>
+#if UNITY_EDITOR || GAME_CHEATS
+        /// <summary>Только для проверки в редакторе и тестовой сборке (GAME_CHEATS): закончить партию победой игрока winner с разрывом margin очков.</summary>
         public void DebugFinish(int winner, int margin)
         {
             var best = 0;

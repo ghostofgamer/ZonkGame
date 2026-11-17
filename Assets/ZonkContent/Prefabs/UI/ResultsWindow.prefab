@@ -345,6 +345,7 @@ MonoBehaviour:
   _nextGoal: {fileID: 1501819626733230849}
   _badges: {fileID: 7220077187275088250}
   _badgeTemplate: {fileID: 5541728031686294092}
+  _fit: {fileID: 2173376193589088634}
 --- !u!1 &2796204631050539395
 GameObject:
   m_ObjectHideFlags: 0
@@ -915,6 +916,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5588106045803204118}
   - component: {fileID: 6636376500989804175}
+  - component: {fileID: 2173376193589088634}
   m_Layer: 0
   m_Name: Column
   m_TagString: Untagged
@@ -977,6 +979,19 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!114 &2173376193589088634
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7438007027594699763}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3590e2c55d4c382469c5ace582edf9af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Zonk::Zonk.UI.Views.UiFitHeight
+  _minScale: 0.6
 --- !u!1 &7755044863335004140
 GameObject:
   m_ObjectHideFlags: 0
