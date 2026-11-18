@@ -122,6 +122,45 @@ namespace Zonk.Editor
             RenderAll();
         }
 
+        /// <summary>Утверждённая иконка (18.11: Bing, точки исправлены; история — Tools/Icon/AI_PROMPT.md).</summary>
+        public const string AppIconPath = "Assets/ZonkContent/Art/Icon/AppIcon.png";
+
+        /// <summary>
+        /// Ставит AppIcon.png иконкой по умолчанию в Player Settings (APK RuStore берёт её же — RuStore требует,
+        /// чтобы иконка в консоли совпадала с иконкой APK). Импорт без сжатия: иконку площадки ужимают сами.
+        /// </summary>
+        [MenuItem("Zonk/Art/Apply App Icon", priority = 48)]
+        public static void ApplyAppIcon()
+        {
+            if (AssetImporter.GetAtPath(AppIconPath) is TextureImporter importer)
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.mipmapEnabled = false;
+                importer.maxTextureSize = 1024;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.crunchedCompression = false;
+                importer.SaveAndReimport();
+            }
+
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(AppIconPath);
+            if (icon == null)
+            {
+                Debug.LogError($"[Zonk] Иконка не найдена: {AppIconPath}");
+                return;
+            }
+
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Zonk] App icon: {AppIconPath}");
+        }
+
+        /// <summary>Unity -batchmode -quit -projectPath . -executeMethod Zonk.Editor.ZonkAppIcon.ApplyAppIconCli</summary>
+        public static void ApplyAppIconCli()
+        {
+            ApplyAppIcon();
+        }
+
         private const string CandidatesFolder = "Tools/Icon/candidates";
 
         /// <summary>

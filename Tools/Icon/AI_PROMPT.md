@@ -97,3 +97,29 @@ The left third of the image is calm background without objects, free space for a
 No text, no letters, no frame, no handle, not a mug.
 ```
 Название игры на обложку ставлю я сам (шрифт игры): генераторы пишут буквы с ошибками.
+
+## Опыт генераций (18.11)
+
+- ГигаЧат для иконки окончательно не годится: рисунок «от руки» (тонкие штрихи, кости плывут), почти всегда белые поля или рамка-картина,
+  на правки в том же диалоге перерисовывает композицию хуже. Полезное от него — идея фона: тёмно-бордовые углы, взрыв, звёздочки, искры.
+- Фразы «простые формы, без мелких деталей» дают плоскую бледную картинку — не писать.
+- Кости плывут → «идеальный куб с острыми рёбрами, ровные грани».
+- Дальше только Шедеврум, основа `base_shedevrum_1818` + три кости (крупнее) + фон «взрыв, звёзды, искры»:
+```
+Comic book style, bold thick dark outlines, cel shading, mobile game app icon, juicy and vibrant.
+A brown leather dice cup standing upright in the center, golden light bursting out of its open mouth.
+Three big white dice with black pips flying out of the cup around it, each die fully in front of or above the cup,
+no die overlapping the cup, perfect cubes with sharp edges, big round pips, glossy highlights.
+Background: dark burgundy almost black corners, sharp contrasting rays from the center alternating deep red and bright yellow,
+comic explosion burst behind the cup, golden sparks and small comic stars around the dice, halftone dots.
+Very high contrast, saturated colors. All objects inside the image with margin.
+Square, no text, no frame.
+```
+
+### Итог 18.11: Bing Image Creator (MAI-Image-2.6-Flash) — лучший
+- Felo, Leonardo (бесплатно только Auto-модель: по цветному наброску копирует его, без наброска кости — каша), ГигаЧат — хуже.
+- Bing даёт 4 варианта сразу, плакатный комикс. Рабочий промпт — «стакан наклонён на 35° в момент броска, одна огромная кость
+  спереди, две меньше позади, каждая гранью к зрителю (5 и 1), no numbers» (в разговоре 18.11).
+- Выбор автора: `candidates/bing_best.jpg`. Точки исправлены стиранием лишних (`scripts/erase_pips.ps1`: заливка пятна,
+  заполнение диффузией) → `bing_best_fixed.png`: большая 5/3/1, верхняя 4/2/1, малая 1/2/4. Лист проверки — `bing_best_check.png`.
+- Генераторы не знают правил кости: просить грани к зрителю и числа, остальное чинить стиранием.

@@ -3137,3 +3137,11 @@ analytics.SetUserProperty("chapter", 3);   // свойство игрока: с�
   (`ZonkAppIcon`, 3D-эскизы v1–v11, автор отверг: «простенько»), промпты генераторов `Tools/Icon/AI_PROMPT.md`, проверка кандидатов
   `Zonk/Art/Review Icon Candidates` (лист 512…48 px, серый, круг маски, сетка «как в каталоге» `Tools/Icon/out/candidates_grid.png`).
   Направление (17.11): стакан стоймя + крупные кости, комикс; основа — генерации Шедеврума. Продолжение — TASKS «Начать 18.11».
+
+### 2026-11-18
+
+- Иконка утверждена автором: `Assets/ZonkContent/Art/Icon/AppIcon.png` (1024). Нарисована Bing Image Creator (MAI-Image), увеличение
+  стакана и костей — правкой самой нейросети («Изменить изображение»), точки на костях исправлены стиранием лишних
+  (`Tools/Icon/scripts/erase_pips.ps1`): большая 5/3/1, верхняя 4/2/1, малая 1/2/4. Для консолей — `Tools/Icon/store/icon_512.png`
+  и `icon_192.png`. Меню `Zonk/Art/Apply App Icon` (CLI `ZonkAppIcon.ApplyAppIconCli`) ставит её иконкой по умолчанию в Player Settings
+  (её же берёт APK RuStore). Опыт генераторов (ГигаЧат, Felo, Leonardo, Bing) и рабочие промпты — `Tools/Icon/AI_PROMPT.md`.
