@@ -92,6 +92,16 @@ namespace Zonk.Table
             _analytics = analytics;
         }
 
+        /// <summary>Броски игрока: свои у режима (обучение), иначе в редакторе — заданные для снимков магазина.</summary>
+        private static IReadOnlyList<IReadOnlyList<int>> PlayerRolls(ModeMatchSetup setup)
+        {
+#if UNITY_EDITOR
+            if (setup.PlayerRolls == null && Progress.DebugCheats.ShotRolls != null)
+                return Progress.DebugCheats.ShotRolls;
+#endif
+            return setup.PlayerRolls;
+        }
+
         public async UniTask<ModeMatchResult> PlayAsync(ModeMatchSetup setup, CancellationToken ct)
         {
             var mode = _config.CampaignMode;
@@ -124,7 +134,7 @@ namespace Zonk.Table
                 Rules = rules,
                 Players = new List<PlayerSetup>
                 {
-                    new PlayerSetup(me.Name, ParticipantFactory.Specs(me.Dice)) { Modifiers = List(setup.PlayerModifiers), StartScore = setup.PlayerStartScore, ZonkSaves = setup.PlayerZonkSaves, ScriptedRolls = setup.PlayerRolls },
+                    new PlayerSetup(me.Name, ParticipantFactory.Specs(me.Dice)) { Modifiers = List(setup.PlayerModifiers), StartScore = setup.PlayerStartScore, ZonkSaves = setup.PlayerZonkSaves, ScriptedRolls = PlayerRolls(setup) },
                     new PlayerSetup(enemy.Name, ParticipantFactory.Specs(enemy.Dice)) { Modifiers = List(setup.EnemyModifiers), ScriptedRolls = setup.OpponentRolls },
                 },
                 Modifiers = new List<MatchModifier>(List(setup.SharedRules)),

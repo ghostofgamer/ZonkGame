@@ -23,6 +23,14 @@ namespace Zonk.Progress
         }
 #endif
 
+#if UNITY_EDITOR
+        /// <summary>
+        /// Заданные броски игрока для снимков магазина (ZonkShots -shotRolls): горячие кости и Зонк в кадре.
+        /// Берутся, только если у режима нет своих (обучение); null — бросает ГСЧ. Только редактор.
+        /// </summary>
+        public static System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<int>> ShotRolls;
+#endif
+
         public static bool UnlockAll
         {
             get

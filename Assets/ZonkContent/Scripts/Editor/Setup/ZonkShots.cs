@@ -39,6 +39,7 @@ namespace Zonk.Editor.Setup
         private const string PlanKey = "ZonkShots.Plan";
         private const string LangKey = "ZonkShots.Lang";
         private const string NoPurchasesKey = "ZonkShots.NoPurchases";
+        private const string RollsKey = "ZonkShots.Rolls";
         private const string OutKey = "ZonkShots.Out";
         private const string UnlockPrevKey = "ZonkShots.UnlockPrev";
         private static bool _languageSet;
@@ -146,6 +147,7 @@ namespace Zonk.Editor.Setup
             SessionState.SetString(LangKey, string.Empty);
             SessionState.SetString(OutKey, string.Empty);
             SessionState.SetBool(NoPurchasesKey, false);
+            SessionState.SetBool(RollsKey, false);
             var args = Environment.GetCommandLineArgs();
             for (var i = 0; i < args.Length - 1; i++)
             {
@@ -153,6 +155,8 @@ namespace Zonk.Editor.Setup
                     SessionState.SetString(OutKey, args[i + 1]);
                 if (args[i] == "-shotNoPurchases")
                     SessionState.SetBool(NoPurchasesKey, true);
+                if (args[i] == "-shotRolls")
+                    SessionState.SetBool(RollsKey, true);
                 if (args[i] == "-shotLang")
                     SessionState.SetString(LangKey, args[i + 1]);
                 if (args[i] == "-shotPlan")
@@ -285,6 +289,10 @@ namespace Zonk.Editor.Setup
 
             if (!PrepareCamera())
                 return;
+
+            // После входа в Play Mode статика сброшена: заданные броски выставляются заново (партия их возьмёт при старте).
+            if (SessionState.GetBool(RollsKey, false) && Zonk.Progress.DebugCheats.ShotRolls == null)
+                Zonk.Progress.DebugCheats.ShotRolls = JuicyRolls;
 
             var top = TopWindow();
             if (top != _window)
@@ -539,32 +547,58 @@ namespace Zonk.Editor.Setup
 
         private static void MatchTick(MatchHudWindow hud, float now)
         {
-            var burst = BurstActive(hud);
-            if (burst && !_burstShown)
-            {
-                _burstShown = true;
-                _nextMatchShot = now + 0.35f;
-                _bursts++;
-            }
-            else if (!burst)
-            {
+            var burst = BurstActive(hud, out var burstReady);
+            if (!burst)
                 _burstShown = false;
+
+            // Плашку снимаем один раз, когда она вылетела целиком и ещё не гаснет: по таймеру при медленных кадрах
+            // снимок попадал на исчезновение (полупрозрачный «ЗОНК!»). Пока плашка на экране — обычных кадров нет.
+            if (burst)
+            {
+                if (_burstShown || !burstReady || _matchShots >= MatchShotsMax)
+                    return;
+
+                _burstShown = true;
+                _bursts++;
+                _matchShots++;
+                Shot("20_burst_" + _matchShots.ToString("00"));
+                _nextMatchShot = now + MatchEvery;
+                return;
             }
 
             if (now < _nextMatchShot || _matchShots >= MatchShotsMax)
                 return;
 
             _matchShots++;
-            Shot((burst ? "20_burst_" : "10_match_") + _matchShots.ToString("00"));
+            Shot("10_match_" + _matchShots.ToString("00"));
             _nextMatchShot = now + MatchEvery;
         }
 
-        private static bool BurstActive(MatchHudWindow hud)
+        /// <summary>Плашка события на экране; ready — вылетела целиком (масштаб 1) и не гаснет (прозрачность 1).</summary>
+        private static bool BurstActive(MatchHudWindow hud, out bool ready)
         {
+            ready = false;
             var field = typeof(MatchHudWindow).GetField("_burst", BindingFlags.Instance | BindingFlags.NonPublic);
             var view = field != null ? field.GetValue(hud) as Component : null;
-            return view != null && view.gameObject.activeInHierarchy;
+            if (view == null || !view.gameObject.activeInHierarchy)
+                return false;
+
+            var groupField = FindField(view.GetType(), "_group");
+            var group = groupField != null ? groupField.GetValue(view) as CanvasGroup : null;
+            ready = view.transform.localScale.x >= 0.97f && (group == null || group.alpha >= 0.99f);
+            return true;
         }
+
+        /// <summary>
+        /// Броски игрока для снимков магазина (-shotRolls): стрит — все шесть в очки (горячие кости), снова шесть — две тройки
+        /// (опять горячие), затем бросок без очков — Зонк. Дальше бросает ГСЧ.
+        /// </summary>
+        private static readonly int[][] JuicyRolls =
+        {
+            new[] { 1, 2, 3, 4, 5, 6 },
+            new[] { 5, 5, 5, 1, 1, 1 },
+            new[] { 2, 3, 4, 6, 2, 3 },
+        };
 
         /// <summary>Язык снимков (-shotLang de): самый длинный язык проверяет, что надписи не вылезают.</summary>
         private static void SetLanguageOnce()
@@ -583,6 +617,8 @@ namespace Zonk.Editor.Setup
 
         private static void Stop()
         {
+            Zonk.Progress.DebugCheats.ShotRolls = null;
+            SessionState.SetBool(RollsKey, false);
             EditorApplication.update -= Tick;
             EditorApplication.isPlaying = false;
         }
