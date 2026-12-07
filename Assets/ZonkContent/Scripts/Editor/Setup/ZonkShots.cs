@@ -255,6 +255,7 @@ namespace Zonk.Editor.Setup
                 _newbieShots = 0;
                 _newbieMenus = 0;
                 _newbieCampaignPlayed = false;
+                _chapterNextVisited = false;
                 _lastArrow = null;
                 _sameArrowClicks = 0;
                 _quickWinRequested = false;
@@ -567,7 +568,16 @@ namespace Zonk.Editor.Setup
             }
         }
 
-        private static bool NewbiePlan => SessionState.GetString(PlanKey, "tour") == "newbie";
+        private static bool NewbiePlan => SessionState.GetString(PlanKey, "tour") == "newbie" || ChapterPlan;
+
+        /// <summary>
+        /// План «глава» (-shotPlan chapter): как «новичок», но после первых шагов играет кампанию дальше, пока не побеждён
+        /// босс главы 1 (обучение по ходу главы, 07.12). Победа в кампании — по -shotQuickWin.
+        /// </summary>
+        private static bool ChapterPlan => SessionState.GetString(PlanKey, "tour") == "chapter";
+
+        /// <summary>Побед в кампании, после которых план «глава» закончен: Витя (обучение), Клава, Петрович, Семёныч, Агафья.</summary>
+        private const int ChapterPlanWins = 5;
 
         private static int _newbieShots;
         private static int _newbieMenus;
@@ -653,7 +663,7 @@ namespace Zonk.Editor.Setup
             switch (top)
             {
                 case MainMenuWindow _:
-                    if (++_newbieMenus > 14)
+                    if (++_newbieMenus > (ChapterPlan ? 30 : 14))
                     {
                         Debug.LogWarning("[Newbie] слишком много заходов в меню — конец");
                         _finishAt = now + 0.5f;
@@ -668,10 +678,28 @@ namespace Zonk.Editor.Setup
                         case Zonk.Table.FirstStep.Dice: Click(top, "_dice"); break;
                         case Zonk.Table.FirstStep.Campaign: Click(top, "_campaign"); break;
                         case Zonk.Table.FirstStep.TryOn: Click(top, "_shop"); break;
+                        case Zonk.Table.FirstStep.None when ChapterPlan && (CampaignWins() < ChapterPlanWins || !_chapterNextVisited):
+                            Debug.Log("[Newbie] глава: побед " + CampaignWins() + " → «Кампания»");
+                            Click(top, "_campaign");
+                            break;
                         default:
                             // Все шаги сделаны (или обучение не пройдено и стрелки нет — это ошибка, видно в журнале).
                             _finishAt = now + 1f;
                             break;
+                    }
+
+                    return true;
+                case CampaignWindow _ when ChapterPlan:
+                    // Глава: играть, пока босс не побеждён; после него — один заход (подсказка новой главы) и назад.
+                    if (CampaignWins() < ChapterPlanWins)
+                    {
+                        Debug.Log("[Newbie] глава: побед " + CampaignWins() + " → «Играть»");
+                        Click(top, "_play");
+                    }
+                    else
+                    {
+                        _chapterNextVisited = true;
+                        Click(top, "_back");
                     }
 
                     return true;
@@ -759,6 +787,15 @@ namespace Zonk.Editor.Setup
             var context = UnityEngine.Object.FindAnyObjectByType<SceneContext>();
             var steps = context != null && context.Container != null ? context.Container.TryResolve<Zonk.Table.FirstSteps>() : null;
             return steps != null ? steps.Current : Zonk.Table.FirstStep.None;
+        }
+
+        private static bool _chapterNextVisited;
+
+        private static int CampaignWins()
+        {
+            var context = UnityEngine.Object.FindAnyObjectByType<SceneContext>();
+            var tutorial = context != null && context.Container != null ? context.Container.TryResolve<Zonk.Table.TutorialDirector>() : null;
+            return tutorial != null ? tutorial.CampaignWins : 0;
         }
 
         private static bool Guided()
