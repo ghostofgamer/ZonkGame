@@ -52,7 +52,7 @@ namespace Zonk.UI
         public Color TipInk = new Color(0.1f, 0.07f, 0.05f, 1f);
         [Tooltip("Тонкая линия внутри рамки")]
         public Color TipAccent = new Color(0.93f, 0.48f, 0.13f, 1f);
-        public Color TipText = new Color(0.11f, 0.08f, 0.05f, 1f);
+        public Color TipText = new Color(0.4f, 0.25f, 0.07f, 1f);
         [Tooltip("Заголовок и выделенные слова подсказки")]
         public Color TipTitle = new Color(0.7f, 0.13f, 0.05f, 1f);
 
