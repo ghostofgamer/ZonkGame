@@ -274,6 +274,8 @@ namespace Zonk.UI.Views
             }
 
             _skin.SetText(Format("hotseat.skin", skin != null ? _localization.Get(skin.NameKey) : "-"));
+            // Обычные кости в ряду — в виде костей этого игрока (как будут в его стакане).
+            _dice.Skin = skin;
         }
 
         private string Format(string key, params object[] args)

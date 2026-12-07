@@ -45,6 +45,13 @@ namespace Zonk.UI.Windows
         protected override UiButtonView BackButton => _close;
 
         private readonly Choice<DieConfig> _choice = new Choice<DieConfig>();
+        private DieIcons _dieIcons;
+
+        [Zenject.Inject]
+        public void InjectDieIcons([Zenject.InjectOptional] DieIcons dieIcons)
+        {
+            _dieIcons = dieIcons;
+        }
 
 #if UNITY_EDITOR
         public void EditorSetup(TMP_Text title, RectTransform items, ShopCardView cardPrefab, UiButtonView close)
@@ -61,7 +68,8 @@ namespace Zonk.UI.Windows
             _close.OnClick(() => _choice.Set(null));
         }
 
-        public void Setup(string title, IReadOnlyList<DiePickOption> options)
+        /// <param name="skin">Вид обычных костей на картинках (игра вдвоём — свой у игрока); null — надетый.</param>
+        public void Setup(string title, IReadOnlyList<DiePickOption> options, CosmeticItemConfig skin = null)
         {
             _title.text = title;
             _close.SetText(T("ui.back"));
@@ -75,7 +83,7 @@ namespace Zonk.UI.Windows
                 var card = Instantiate(_cardPrefab, _items);
                 card.gameObject.SetActive(true);
                 var die = option.Die;
-                card.Setup(T(die.NameKey), die.Icon, null, option.State, option.Color,
+                card.Setup(T(die.NameKey), DieIcons.Of(_dieIcons, die, skin), null, option.State, option.Color,
                     option.Selectable ? () => _choice.Set(die) : (UnityEngine.Events.UnityAction)null);
                 card.SetSelected(option.Current);
             }
@@ -88,9 +96,9 @@ namespace Zonk.UI.Windows
 
         /// <summary>Открыть, дождаться выбора и закрыть. null — закрыли без выбора.</summary>
         public static async UniTask<DieConfig> PickAsync(IUiService ui, string title, IReadOnlyList<DiePickOption> options,
-            CancellationToken ct)
+            CancellationToken ct, CosmeticItemConfig skin = null)
         {
-            var window = await ui.OpenAsync<DiePickWindow>(ct, w => w.Setup(title, options));
+            var window = await ui.OpenAsync<DiePickWindow>(ct, w => w.Setup(title, options, skin));
             try
             {
                 return await window.WaitChoiceAsync(ct);

@@ -74,11 +74,16 @@ namespace Zonk.UI.Windows
         private DieConfig _pointed;
 
         [Inject]
-        public void InjectFirstSteps([InjectOptional] FirstSteps steps, [InjectOptional] TutorialDirector tutorial)
+        public void InjectFirstSteps([InjectOptional] FirstSteps steps, [InjectOptional] TutorialDirector tutorial,
+            [InjectOptional] DieIcons dieIcons)
         {
             _steps = steps;
             _tutorial = tutorial;
+            _dieIcons = dieIcons;
         }
+
+        // Картинки обычных костей в надетом виде костей (как в стакане).
+        private DieIcons _dieIcons;
 
         /// <summary>Первые шаги: новая кость не в наборе — стрелка на её карточку.</summary>
         private void PointFreshDie()
@@ -277,7 +282,7 @@ namespace Zonk.UI.Windows
                 var card = Instantiate(_cardPrefab, _items);
                 card.gameObject.SetActive(true);
                 var inSet = IndexOf(die) >= 0;
-                card.Setup(T(die.NameKey), die.Icon, null, inSet ? T("dice.inSet") : MasteryName(die),
+                card.Setup(T(die.NameKey), DieIcons.Of(_dieIcons, die), null, inSet ? T("dice.inSet") : MasteryName(die),
                     inSet ? UiColors.ButtonAccent : UiColors.Button, () => Put(captured));
                 _cards[die] = card;
             }
@@ -312,6 +317,9 @@ namespace Zonk.UI.Windows
             _masteryLevels.Clear();
             for (var i = 0; i < _dice.Count; i++)
                 _masteryLevels.Add(_dice[i] != null && _dice[i].IsSpecial ? _mastery.GetLevel(_dice[i]) : 0);
+            // Обычные кости на столе — в надетом виде: после партии вдвоём на них мог остаться вид второго игрока.
+            if (_dieIcons != null)
+                view.SetSkin(_dieIcons.EquippedSkin);
             view.SetLoadout(_dice, _masteryLevels, _config.MasteryLevels);
 
             var yaw = _table.Tray.transform.eulerAngles.y;

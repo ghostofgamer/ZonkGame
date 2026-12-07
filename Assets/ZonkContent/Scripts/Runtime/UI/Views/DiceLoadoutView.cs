@@ -37,6 +37,8 @@ namespace Zonk.UI.Views
         private Func<DieConfig, int> _mastery;
         private IReadOnlyList<MasteryLevel> _levels;
         private IUiService _ui;
+        private DieIcons _dieIcons;
+        private CosmeticItemConfig _skin;
         private bool _picking;
 
         public IReadOnlyList<DieConfig> Dice => _dice;
@@ -71,9 +73,25 @@ namespace Zonk.UI.Views
 #endif
 
         [Inject]
-        public void Construct([InjectOptional] IUiService ui)
+        public void Construct([InjectOptional] IUiService ui, [InjectOptional] DieIcons dieIcons)
         {
             _ui = ui;
+            _dieIcons = dieIcons;
+        }
+
+        /// <summary>
+        /// Вид костей этого набора (игра вдвоём: у каждого игрока свой). null — надетый у игрока аккаунта.
+        /// Обычные кости в ряду и в окне выбора рисуются в этом виде — как будут в стакане.
+        /// </summary>
+        public CosmeticItemConfig Skin
+        {
+            get => _skin;
+            set
+            {
+                _skin = value;
+                if (_slots != null && _dice.Count > 0)
+                    Refresh();
+            }
         }
 
         /// <param name="mastery">Уровень мастерства кости (необязательно): рядом с названием римская цифра цветом уровня.</param>
@@ -141,7 +159,7 @@ namespace Zonk.UI.Views
 
                 var name = _dice[slot] != null ? T(_dice[slot].NameKey) : "-";
                 var title = string.Format(T("dice.slot"), slot + 1, name);
-                var picked = await DiePickWindow.PickAsync(_ui, title, _options, this.GetCancellationTokenOnDestroy());
+                var picked = await DiePickWindow.PickAsync(_ui, title, _options, this.GetCancellationTokenOnDestroy(), _skin);
                 if (picked != null && picked != _dice[slot])
                     Put(slot, picked);
             }
@@ -244,10 +262,12 @@ namespace Zonk.UI.Views
                 var die = i < _dice.Count ? _dice[i] : null;
                 // Картинка кости вместо слова «Обычная» ×6 (решение автора 13.11); на кнопке остаётся только знак мастерства.
                 var icon = _icons != null && i < _icons.Length ? _icons[i] : null;
-                var showsIcon = icon != null && die != null && die.Icon != null;
+                // Обычная кость — в виде костей набора (как в стакане), особая — своя картинка.
+                var sprite = DieIcons.Of(_dieIcons, die, _skin);
+                var showsIcon = icon != null && die != null && sprite != null;
                 if (showsIcon)
                 {
-                    icon.sprite = die.Icon;
+                    icon.sprite = sprite;
                     icon.gameObject.SetActive(true);
                     _slots[i].SetText(MasteryMark(die).Trim());
                 }
