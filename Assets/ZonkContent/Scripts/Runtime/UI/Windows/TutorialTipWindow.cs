@@ -115,6 +115,7 @@ namespace Zonk.UI.Windows
         private bool _hasTarget;
         private bool _keepText;
         private RectTransform _panelRect;
+        private Button _targetButton;
 
         // У подсказки с целью кнопки не видно, а «Назад» всё равно должна её закрыть: иначе пауза не откроется.
         public override void OnBackPressed()
@@ -176,6 +177,8 @@ namespace Zonk.UI.Windows
 
         private void OnDestroy()
         {
+            if (_targetButton != null)
+                _targetButton.onClick.RemoveListener(RequestClose);
             if (_material != null)
                 Destroy(_material);
         }
@@ -356,6 +359,10 @@ namespace Zonk.UI.Windows
         {
             _targetRect = target;
             _targetRectSecond = second;
+            // Объяснение со стрелкой на кнопку (книга правил, «Играть», сундук): нажать можно и саму кнопку — подсказка
+            // закрывается, кнопка делает своё (07.12: на шаге книги правил нажималось только «Понятно»).
+            if (_keepText && target != null && target.TryGetComponent(out _targetButton))
+                _targetButton.onClick.AddListener(RequestClose);
             ShowFocus();
         }
 
@@ -449,7 +456,12 @@ namespace Zonk.UI.Windows
             _spotlight.raycastTarget = true;
             _blocker.ClearHoles();
             if (_keepText)
+            {
+                // У объяснения проходит только «Понятно» и сама цель-кнопка.
+                if (_targetButton != null)
+                    _blocker.AddHole(screen, half, false);
                 return;
+            }
 
             var round = _targetRect == null;
             _blocker.AddHole(screen, half, round);
