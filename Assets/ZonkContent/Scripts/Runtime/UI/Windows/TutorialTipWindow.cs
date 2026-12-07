@@ -46,12 +46,16 @@ namespace Zonk.UI.Windows
         [SerializeField] private RectTransform _captionPlate;
 
         [Tooltip("Запас подложки вокруг текста надписи: по бокам и сверху-снизу")]
-        [SerializeField] private Vector2 _captionPlatePadding = new Vector2(22f, 8f);
+        [SerializeField] private Vector2 _captionPlatePadding = new Vector2(30f, 16f);
 
         [Header("Светлый вид (07.12): рамка — картинка таблички, внутри линия и бумага. Нет в старом префабе — тёмный вид")]
         [SerializeField] private Image _frame;
         [SerializeField] private Image _frameAccent;
         [SerializeField] private Image _paper;
+
+        [Tooltip("Надпись над стрелкой в той же рамке: подложка — рамка, внутри линия и бумага. Нет — подложка одним цветом")]
+        [SerializeField] private Image _captionAccent;
+        [SerializeField] private Image _captionPaper;
 
         [Tooltip("На затемнении: ловит нажатия мимо цели. Нет в старом префабе — нажатия проходят, как раньше")]
         [SerializeField] private TipClickBlocker _blocker;
@@ -127,6 +131,14 @@ namespace Zonk.UI.Windows
 
         public bool EditorHasCaptionPlate => _captionPlate != null;
 
+        public bool EditorHasCaptionPaper => _captionPaper != null;
+
+        public void EditorSetupCaptionPaper(Image accent, Image paper)
+        {
+            _captionAccent = accent;
+            _captionPaper = paper;
+        }
+
         public void EditorSetupCaptionPlate(RectTransform plate)
         {
             _captionPlate = plate;
@@ -198,10 +210,15 @@ namespace Zonk.UI.Windows
                 _frameAccent.color = palette.TipAccent;
             _paper.color = palette.TipPaper;
             _text.color = palette.TipText;
+            // Надпись тёмная на светлом (07.12, видео автора: оранжевый с обводкой на светлом сливался в кашу).
             if (_caption != null)
-                _caption.color = palette.TipTitle;
+                _caption.color = palette.TipText;
             if (_captionPlate != null && _captionPlate.TryGetComponent<Image>(out var plate))
-                plate.color = palette.TipPaper;
+                plate.color = _captionPaper != null ? palette.TipInk : palette.TipPaper;
+            if (_captionAccent != null)
+                _captionAccent.color = palette.TipAccent;
+            if (_captionPaper != null)
+                _captionPaper.color = palette.TipPaper;
         }
 
         public void Setup(string text)

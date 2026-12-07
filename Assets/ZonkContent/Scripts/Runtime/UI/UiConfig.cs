@@ -47,14 +47,14 @@ namespace Zonk.UI
         public Color Token = new Color(1f, 0.82f, 0.35f, 1f);
 
         [Header("Подсказки обучения: светлая «бумага» с тёмной рамкой и оранжевой линией — сразу видно, что говорит игра (07.12)")]
-        public Color TipPaper = new Color(1f, 0.965f, 0.88f, 1f);
+        public Color TipPaper = new Color(0.99f, 0.92f, 0.72f, 1f);
         [Tooltip("Рамка таблички и надписи над стрелкой")]
-        public Color TipInk = new Color(0.13f, 0.1f, 0.08f, 1f);
+        public Color TipInk = new Color(0.1f, 0.07f, 0.05f, 1f);
         [Tooltip("Тонкая линия внутри рамки")]
         public Color TipAccent = new Color(0.93f, 0.48f, 0.13f, 1f);
-        public Color TipText = new Color(0.16f, 0.12f, 0.09f, 1f);
+        public Color TipText = new Color(0.11f, 0.08f, 0.05f, 1f);
         [Tooltip("Заголовок и выделенные слова подсказки")]
-        public Color TipTitle = new Color(0.8f, 0.3f, 0.06f, 1f);
+        public Color TipTitle = new Color(0.7f, 0.13f, 0.05f, 1f);
 
         [Header("Карточки соперников кампании: обычные — один цвет, босс — красный, побеждённый — зелёный штамп")]
         public Color CardOpponent = new Color(0.27f, 0.42f, 0.62f, 1f);

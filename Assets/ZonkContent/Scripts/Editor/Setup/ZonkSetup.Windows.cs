@@ -596,6 +596,8 @@ namespace Zonk.Editor.Setup
         [MenuItem("Zonk/Setup/Upgrade Tutorial Tip")]
         public static void UpgradeTutorialTip()
         {
+            if (_ui == null)
+                _ui = AssetDatabase.LoadAssetAtPath<UiConfig>(ConfigsFolder + "/Ui/UiConfig.asset");
             AddTutorialPointer();
             AssetDatabase.SaveAssets();
         }
@@ -623,6 +625,7 @@ namespace Zonk.Editor.Setup
                     AddTipCaptionPlate(root, window);
                     AddTipPaper(root, window);
                     AddTipBlocker(root, window);
+                    AddTipCaptionPaper(root, window);
                     PrefabUtility.SaveAsPrefabAsset(root, path);
                     return;
                 }
@@ -679,6 +682,7 @@ namespace Zonk.Editor.Setup
                 AddTipCaptionPlate(root, window);
                 AddTipPaper(root, window);
                 AddTipBlocker(root, window);
+                AddTipCaptionPaper(root, window);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
                 Debug.Log("[Zonk] TutorialTipWindow: focus added");
             }
@@ -725,6 +729,93 @@ namespace Zonk.Editor.Setup
             image.color = color;
             image.raycastTarget = false;
             return image;
+        }
+
+        /// <summary>
+        /// Надпись над стрелкой в той же рамке, что табличка (07.12, видео автора: без рамки терялась на столе): подложка — тёмная рамка,
+        /// внутри оранжевая линия и бумага; у подложки и таблички — тень. Один раз.
+        /// </summary>
+        private static void AddTipCaptionPaper(GameObject root, TutorialTipWindow window)
+        {
+            RestyleTipText(root, window);
+            var panel = root.transform.Find("Panel");
+            if (panel != null && panel.GetComponent<Image>() != null && panel.GetComponent<Shadow>() == null)
+                TipShadow(panel.gameObject, new Vector2(8f, -10f));
+
+            if (window.EditorHasCaptionPaper)
+                return;
+
+            var plate = root.transform.Find("Pointer/CaptionPlate") as RectTransform;
+            if (plate == null)
+                return;
+
+            var palette = _ui != null ? _ui.Palette : new UiPalette();
+            var accent = TipLayer("FrameAccent", plate, 5f, palette.TipAccent);
+            var paper = TipLayer("Paper", plate, 8f, palette.TipPaper);
+            TipShadow(plate.gameObject, new Vector2(5f, -7f));
+            window.EditorSetupCaptionPaper(accent, paper);
+            Debug.Log("[Zonk] TutorialTipWindow: caption frame added");
+        }
+
+        /// <summary>
+        /// Читаемость на светлой табличке (07.12): надпись стрелки — жирный обычный шрифт без обводки (узкий комиксовый с тёмной обводкой
+        /// при тёмном тексте слипался), текст таблички крупнее. Без отметки «один раз»: ставит только своё значение.
+        /// </summary>
+        private static void RestyleTipText(GameObject root, TutorialTipWindow window)
+        {
+            if (_ui == null || _ui.BoldFont == null)
+                return;
+
+            var caption = root.transform.Find("Pointer/Caption")?.GetComponent<TMPro.TextMeshProUGUI>();
+            if (caption != null && caption.font != _ui.BoldFont)
+            {
+                caption.font = _ui.BoldFont;
+                caption.fontSharedMaterial = _ui.BoldFont.material;
+                caption.fontStyle = TMPro.FontStyles.Normal;
+                caption.fontSizeMax = 40f;
+                caption.fontSizeMin = 24f;
+                caption.lineSpacing = -6f;
+                Debug.Log("[Zonk] TutorialTipWindow: caption font restyled");
+            }
+
+            // Запас подложки надписи: внутри рамки (8 px) текст не должен её касаться.
+            var serialized = new SerializedObject(window);
+            var padding = serialized.FindProperty("_captionPlatePadding");
+            if (padding != null && padding.vector2Value.y < 16f)
+            {
+                padding.vector2Value = new Vector2(30f, 16f);
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            if (caption != null && caption.fontStyle != TMPro.FontStyles.Normal)
+                caption.fontStyle = TMPro.FontStyles.Normal;
+
+            var text = root.transform.Find("Panel/Text")?.GetComponent<TMPro.TextMeshProUGUI>();
+            if (text != null && (text.fontSizeMax < 30f || text.fontSizeMin > 18f))
+            {
+                text.fontSizeMin = 18f;
+                text.fontSizeMax = 30f;
+            }
+
+            // Отступ текста от рамки (рамка с бумагой занимают 11 px).
+            if (text != null && text.rectTransform.offsetMin.x < 24f)
+            {
+                text.rectTransform.offsetMin = new Vector2(30f, 14f);
+                text.rectTransform.offsetMax = new Vector2(text.rectTransform.offsetMax.x, -14f);
+            }
+
+            // Полоска внизу выше и шире (07.12: длинный немецкий текст на узком экране обрезался): три строки помещаются.
+            var panel = root.transform.Find("Panel") as RectTransform;
+            if (panel != null && panel.sizeDelta.y < 150f)
+                panel.sizeDelta = new Vector2(960f, 150f);
+        }
+
+        private static void TipShadow(GameObject target, Vector2 distance)
+        {
+            var shadow = target.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
+            shadow.effectDistance = distance;
+            shadow.useGraphicAlpha = true;
         }
 
         /// <summary>Затемнение ловит нажатия мимо цели (07.12, просьба автора): компонент на объекте затемнения. Один раз.</summary>
