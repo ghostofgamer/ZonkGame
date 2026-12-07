@@ -70,7 +70,7 @@ namespace Zonk.Table
         public void ShowPointing(TutorialTrigger trigger, RectTransform target, RectTransform second = null, object captionArg = null)
         {
             if (TakeText(trigger, out var text))
-                ShowTipAsync(text, Caption(trigger, captionArg), target, second, false, default, 0f, null).Forget();
+                ShowTipAsync(text, Caption(trigger, captionArg), target, second, false, default, 0f, null, null, KeepText(trigger)).Forget();
         }
 
         /// <summary>То же с кругом и стрелкой на точке стола, радиус в метрах; others — ещё круги без стрелки.</summary>
@@ -307,7 +307,13 @@ namespace Zonk.Table
             Hide();
         }
 
-        private async UniTaskVoid ShowTipAsync(string text, string caption, RectTransform target, RectTransform second, bool hasPoint, Vector3 point, float radius, Camera camera, IReadOnlyList<Vector3> others = null)
+        private bool KeepText(TutorialTrigger trigger)
+        {
+            var step = _config.Tutorial != null ? _config.Tutorial.Find(trigger) : null;
+            return step != null && step.KeepText;
+        }
+
+        private async UniTaskVoid ShowTipAsync(string text, string caption, RectTransform target, RectTransform second, bool hasPoint, Vector3 point, float radius, Camera camera, IReadOnlyList<Vector3> others = null, bool keepText = false)
         {
             // Прежняя подсказка закрывается: видна только последняя.
             Hide();
@@ -321,6 +327,7 @@ namespace Zonk.Table
                 {
                     w.Setup(text);
                     w.SetCaption(caption);
+                    w.KeepText(keepText);
                     if (target != null)
                         w.PointAt(target, second);
                     else if (hasPoint)

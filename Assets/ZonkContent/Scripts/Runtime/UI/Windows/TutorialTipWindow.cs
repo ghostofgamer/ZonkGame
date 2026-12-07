@@ -73,6 +73,10 @@ namespace Zonk.UI.Windows
         private Canvas _canvas;
         private Material _material;
         private bool _hasTarget;
+        private bool _keepText;
+        private int _panelSide;
+        private RectTransform _panelRect;
+        private Vector2 _panelAnchorMin, _panelAnchorMax, _panelPivot, _panelPosition;
 
         // У подсказки с целью кнопки не видно, а «Назад» всё равно должна её закрыть: иначе пауза не откроется.
         public override void OnBackPressed()
@@ -170,6 +174,51 @@ namespace Zonk.UI.Windows
             _captionPlate.sizeDelta = (Vector2)bounds.size + _captionPlatePadding * 2f;
         }
 
+        /// <summary>
+        /// Оставить текст подсказки и при стрелке с надписью (TutorialStep.KeepText): объяснение, а не «нажми сюда».
+        /// Панель текста встаёт на половину экрана без цели. Задаётся до PointAt.
+        /// </summary>
+        public void KeepText(bool keep)
+        {
+            _keepText = keep;
+        }
+
+        /// <summary>Цель в нижней половине — панель текста зеркально вверх, иначе на своё место (внизу). Меняется только при переходе.</summary>
+        private void PlacePanel(float targetY)
+        {
+            if (_panel == null)
+                return;
+
+            if (_panelRect == null)
+            {
+                _panelRect = (RectTransform)_panel.transform;
+                _panelAnchorMin = _panelRect.anchorMin;
+                _panelAnchorMax = _panelRect.anchorMax;
+                _panelPivot = _panelRect.pivot;
+                _panelPosition = _panelRect.anchoredPosition;
+            }
+
+            var side = targetY < Screen.height * 0.5f ? 1 : -1;
+            if (side == _panelSide)
+                return;
+
+            _panelSide = side;
+            if (side > 0)
+            {
+                _panelRect.anchorMin = new Vector2(_panelAnchorMin.x, 1f - _panelAnchorMax.y);
+                _panelRect.anchorMax = new Vector2(_panelAnchorMax.x, 1f - _panelAnchorMin.y);
+                _panelRect.pivot = new Vector2(_panelPivot.x, 1f - _panelPivot.y);
+                _panelRect.anchoredPosition = new Vector2(_panelPosition.x, -_panelPosition.y);
+            }
+            else
+            {
+                _panelRect.anchorMin = _panelAnchorMin;
+                _panelRect.anchorMax = _panelAnchorMax;
+                _panelRect.pivot = _panelPivot;
+                _panelRect.anchoredPosition = _panelPosition;
+            }
+        }
+
         /// <summary>Цель — элемент интерфейса или рамка вокруг двух соседних.</summary>
         public void PointAt(RectTransform target, RectTransform second = null)
         {
@@ -198,7 +247,7 @@ namespace Zonk.UI.Windows
                 _pointer.gameObject.SetActive(true);
             if (_spotlight != null)
                 _spotlight.gameObject.SetActive(true);
-            if (_panel != null && _caption != null && _caption.gameObject.activeSelf)
+            if (_panel != null && _caption != null && _caption.gameObject.activeSelf && !_keepText)
                 _panel.SetActive(false);
             MoveFocus();
         }
@@ -214,6 +263,9 @@ namespace Zonk.UI.Windows
             var uiCamera = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
             if (!TargetOnScreen(uiCamera, out var screen, out var half, out var corner))
                 return;
+
+            if (_keepText)
+                PlacePanel(screen.y);
 
             if (_spotlight != null)
                 MoveSpotlight(uiCamera, screen, half, corner);

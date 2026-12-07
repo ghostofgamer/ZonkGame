@@ -741,7 +741,7 @@ namespace Zonk.Table
             if (selected != null && selected.IsBoss && !_progress.IsBeaten(selected) && TryPoint(TutorialTrigger.BossSelect, screen.InfoText))
                 return;
 
-            if (TryPoint(TutorialTrigger.CampaignStars, screen.StarsList))
+            if (TryPoint(TutorialTrigger.CampaignStars, screen.SelectedCard))
                 return;
             if (TryPoint(TutorialTrigger.CampaignEnergy, screen.PlayButton))
                 return;

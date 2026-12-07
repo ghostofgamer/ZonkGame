@@ -160,6 +160,8 @@ namespace Zonk.MatchFlow
 
         public async UniTask<TurnDecision> DecideAsync(ZonkMatch match, CancellationToken ct)
         {
+            // Партию могли закончить, пока шёл бросок (чит победы, сдача): решать нечего.
+            ct.ThrowIfCancellationRequested();
             var decision = AiBrain.Decide(match, _profile, _random);
 
             if (_random.NextDouble() < 0.3)

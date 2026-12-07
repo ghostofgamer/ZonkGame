@@ -92,8 +92,20 @@ namespace Zonk.UI.Windows
         /// <summary>Выбранный соперник.</summary>
         public OpponentConfig Selected => _selected;
 
-        /// <summary>Список условий звёзд выбранного соперника.</summary>
-        public RectTransform StarsList => Visible(_conditionsList);
+        /// <summary>Карточка выбранного соперника (под именем — его три звезды); без карточек — список условий звёзд.</summary>
+        public RectTransform SelectedCard
+        {
+            get
+            {
+                for (var i = 0; i < _cards.Count; i++)
+                {
+                    if (_cards[i].Key == _selected && _cards[i].Value != null)
+                        return Visible((RectTransform)_cards[i].Value.transform);
+                }
+
+                return Visible(_conditionsList);
+            }
+        }
 
         /// <summary>Описание соперника (у босса — его правила).</summary>
         public RectTransform InfoText => _info != null ? Visible(_info.rectTransform) : null;

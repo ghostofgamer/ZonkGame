@@ -76,6 +76,8 @@ namespace Zonk.Editor.Setup
         /// </summary>
         private static void TutorialWins(Zonk.Configs.TutorialStep step)
         {
+            // Шаги главы объясняют, а не только ведут: текст остаётся вместе со стрелкой.
+            step.KeepText = step.Trigger >= Zonk.Configs.TutorialTrigger.RulesBook;
             switch (step.Trigger)
             {
                 case Zonk.Configs.TutorialTrigger.RulesBook: step.MaxWins = 2; break;
