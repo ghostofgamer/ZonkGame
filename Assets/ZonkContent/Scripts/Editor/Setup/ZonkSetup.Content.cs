@@ -708,6 +708,7 @@ namespace Zonk.Editor.Setup
             // Кампания v5: начало главы 1 проще и с ровным ростом (отказ VK 03.12, п. 4.1.6.4), один раз.
             RetuneCampaignV5(set.Config);
             RetuneCampaignV6(set.Config);
+            RetuneCampaignV7(set.Config);
 
             if (set.Config.Ui == null)
             {

@@ -604,6 +604,8 @@ namespace Zonk.Editor.Setup
 
         private static void AddTutorialPointer()
         {
+            if (_ui == null)
+                _ui = AssetDatabase.LoadAssetAtPath<UiConfig>(ConfigsFolder + "/Ui/UiConfig.asset");
             var sprite = TutorialArrowSprite();
             var material = TutorialSpotlightMaterial();
             var path = Prefabs + "/UI/TutorialTipWindow.prefab";
@@ -619,7 +621,8 @@ namespace Zonk.Editor.Setup
 
                 // Обычная подсказка: над кнопками партии, на месте строки подсказки. Сверху табличка закрывала лицо соперника.
                 var tipPanel = (RectTransform)root.transform.Find("Panel");
-                Corner(tipPanel, new Vector2(0.5f, 0f), new Vector2(780f, 112f), new Vector2(0f, 126f));
+                // 960×150 (07.12): длинный немецкий текст на 9:16 в 780×112 обрезался.
+                Corner(tipPanel, new Vector2(0.5f, 0f), new Vector2(960f, 150f), new Vector2(0f, 126f));
                 if (window.EditorHasFocus)
                 {
                     AddTipCaptionPlate(root, window);

@@ -801,9 +801,11 @@ namespace Zonk.Editor.Setup
 
         /// <summary>
         /// Кампания: сведения о сопернике были мельче правила (автоподбор до 26, на снимке ~18 при 1080p), хотя у панели
-        /// половина места пустая. Теперь 22…34. Повторный запуск ничего не меняет.
+        /// половина места пустая. Теперь 22…34. 07.12: у босса (правило, кости, награды) текст при 22 вылезал под кнопки наборов —
+        /// нижняя граница 18, короткие описания по-прежнему крупные. Повторный запуск ничего не меняет.
         /// </summary>
-        private static void UpgradeCampaignInfoText()
+        [MenuItem("Zonk/Setup/Fit Campaign Info Text")]
+        public static void UpgradeCampaignInfoText()
         {
             var path = Prefabs + "/UI/CampaignWindow.prefab";
             if (IsLocked(path) || AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
@@ -814,12 +816,12 @@ namespace Zonk.Editor.Setup
             {
                 var info = FindDeep(root.transform, "InfoText");
                 var text = info != null ? info.GetComponent<TMP_Text>() : null;
-                if (text == null || text.fontSizeMax >= 34f)
+                if (text == null || (text.fontSizeMax >= 34f && text.fontSizeMin <= 18f))
                     return;
 
                 text.enableAutoSizing = true;
-                text.fontSizeMin = 22f;
-                text.fontSizeMax = 34f;
+                text.fontSizeMin = 18f;
+                text.fontSizeMax = Mathf.Max(text.fontSizeMax, 34f);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally

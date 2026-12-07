@@ -687,5 +687,61 @@ namespace Zonk.Editor.Setup
             EditorUtility.SetDirty(config);
             Debug.Log($"[Setup] Campaign rewards v6 applied ({changed} changes)");
         }
+
+        private const int CampaignBalanceV7 = 7;
+
+        /// <summary>
+        /// Награды главы 2 v7 (решение автора 07.12: кости имеют цену — особая кость только у босса Бо): четыре обычных соперника
+        /// таверны давали по кости подряд. Теперь — вещь, которую видно на столе или на руке, по образу соперника. Кости остаются
+        /// в магазине своим способом (Костяная — монеты, Чётная и Нечётная — реклама, Шулерская — покупка), подсказка «или победите …» снята.
+        /// Вещь: цена монетами → «за игру» с подсказкой «Победите …». В каждой вкладке остаются все четыре способа.
+        /// </summary>
+        private static readonly (string opponent, string oldDie, string item, int oldCoins, string hint)[] RewardsV7 =
+        {
+            ("lutik", "bone", "lamp_lantern", 1500, "hint.beat_lutik"),
+            ("gustav", "sharper", "table_tavern", 3000, "hint.beat_gustav"),
+            ("irma", "even", "rim_rope", 1000, "hint.beat_irma"),
+            ("zhora", "odd", "sleeve_croupier", 4500, "hint.beat_zhora"),
+        };
+
+        /// <summary>Перенастройка v7 — тем же способом, что v6. Кто победил соперника до обновления, получит вещь (CampaignRewardCatchUp).</summary>
+        private static void RetuneCampaignV7(GameConfig config)
+        {
+            if (config == null || config.CampaignBalanceVersion >= CampaignBalanceV7 || config.CampaignBalanceVersion < CampaignBalanceV6)
+                return;
+
+            foreach (var row in RewardsV7)
+            {
+                if (OpponentAt(row.opponent) == null || ItemAt(row.item) == null || DieAt(row.oldDie) == null)
+                    return;
+            }
+
+            var changed = 0;
+            foreach (var row in RewardsV7)
+            {
+                var opponent = OpponentAt(row.opponent);
+                var die = DieAt(row.oldDie);
+                var item = ItemAt(row.item);
+
+                if (opponent.FirstWinRewards.RemoveAll(r => r is ContentReward content && content.Item == die) > 0)
+                    changed += Dirty(opponent);
+                EnsureContentReward(opponent, item);
+
+                if (die.Price.Options.RemoveAll(o => o is ProgressPriceOption p && p.HintKey == "hint.die." + row.oldDie) > 0)
+                    changed += Dirty(die);
+
+                var options = item.Price.Options;
+                if (options.Count == 1 && options[0] is CurrencyPriceOption coins && coins.Amount == row.oldCoins)
+                {
+                    options.Clear();
+                    options.Add(new ProgressPriceOption { HintKey = row.hint });
+                    changed += Dirty(item);
+                }
+            }
+
+            config.CampaignBalanceVersion = CampaignBalanceV7;
+            EditorUtility.SetDirty(config);
+            Debug.Log($"[Setup] Campaign rewards v7 applied ({changed} changes)");
+        }
     }
 }

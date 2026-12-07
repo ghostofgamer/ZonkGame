@@ -45,7 +45,8 @@ MonoBehaviour:
   EnergyCost: -1
   FirstWinRewards:
   - rid: 4243792291812082126
-  - rid: 4243792294545719438
+  - rid: 8590418548382236679
+  - rid: 8590418548418412545
   RepeatWinRewards:
   - rid: 4243792291812082127
   references:
@@ -61,10 +62,6 @@ MonoBehaviour:
       data:
         Currency: {fileID: 11400000, guid: 4c4a02ad27a191748b7714f63387dbab, type: 2}
         Amount: 15
-    - rid: 4243792294545719438
-      type: {class: ContentReward, ns: Zonk.Configs, asm: Zonk}
-      data:
-        Item: {fileID: 11400000, guid: db28c967133efcc4c9ab1fab49f4f19e, type: 2}
     - rid: 4243792294545719592
       type: {class: NoSpecialDiceStar, ns: Zonk.Configs, asm: Zonk}
       data: 
@@ -72,3 +69,11 @@ MonoBehaviour:
       type: {class: MaxZonksStar, ns: Zonk.Configs, asm: Zonk}
       data:
         Zonks: 2
+    - rid: 8590418548382236679
+      type: {class: ContentReward, ns: Zonk.Configs, asm: Zonk}
+      data:
+        Item: {fileID: 11400000, guid: ade8cfea2daa38549b3c819142bdb429, type: 2}
+    - rid: 8590418548418412545
+      type: {class: ContentReward, ns: Zonk.Configs, asm: Zonk}
+      data:
+        Item: {fileID: 11400000, guid: db28c967133efcc4c9ab1fab49f4f19e, type: 2}

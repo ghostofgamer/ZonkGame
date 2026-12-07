@@ -582,6 +582,11 @@ namespace Zonk.Editor.Setup
             if (PrefabUtility.IsPartOfPrefabInstance(text))
                 return changed;
 
+            // Надпись стрелки обучения — свой вид на светлой табличке (обычный жирный, без обводки, RestyleTipText):
+            // комиксовый узкий шрифт с контуром на ней слипался (07.12).
+            if (text.name == "Caption" && text.GetComponentInParent<TutorialTipWindow>(true) != null)
+                return changed;
+
             var bold = text.font == _ui.BoldFont || text.font == _ui.DisplayFont ||
                        (text.font != null && text.font.name.Contains("Bold"));
             var display = inButton || (bold && size >= DisplayMinSize);
