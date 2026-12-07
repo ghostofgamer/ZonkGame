@@ -87,6 +87,33 @@ namespace Zonk.UI.Windows
         /// <summary>Кнопка «Играть»: цель стрелки знакомства после обучения.</summary>
         public RectTransform PlayButton => (RectTransform)_play.transform;
 
+        // Цели подсказок обучения по ходу главы 1 (07.12). Нет в префабе или скрыто — null.
+
+        /// <summary>Выбранный соперник.</summary>
+        public OpponentConfig Selected => _selected;
+
+        /// <summary>Список условий звёзд выбранного соперника.</summary>
+        public RectTransform StarsList => Visible(_conditionsList);
+
+        /// <summary>Описание соперника (у босса — его правила).</summary>
+        public RectTransform InfoText => _info != null ? Visible(_info.rectTransform) : null;
+
+        /// <summary>Ряд ставок.</summary>
+        public RectTransform StakeList => Visible(_stakeList);
+
+        /// <summary>Кнопка прошлой главы, если она есть.</summary>
+        public RectTransform PreviousChapterButton => _previousChapter != null && _chapterIndex > 0
+            ? Visible((RectTransform)_previousChapter.transform)
+            : null;
+
+        /// <summary>Номер показанной главы.</summary>
+        public int ChapterIndex => _chapterIndex;
+
+        private static RectTransform Visible(RectTransform rect)
+        {
+            return rect != null && rect.gameObject.activeInHierarchy ? rect : null;
+        }
+
         /// <summary>Соперник, которому штамп ещё «шлёпнут» (PlayStampAsync): карточка строится без штампа. Задаётся до Setup.</summary>
         public OpponentConfig StampPending { get; set; }
 

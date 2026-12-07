@@ -373,6 +373,9 @@ namespace Zonk.MatchFlow
             else
             {
                 guidingGrab = ShowGrabTip(player);
+                // Обучение по ходу главы 1 (07.12): только против соперника (не вдвоём) и не поверх подсказки стакана.
+                if (!guidingGrab && !progress.HotSeat)
+                    ShowOpponentHints(progress, hud);
             }
 
             hud.Refresh(match);
@@ -517,6 +520,35 @@ namespace Zonk.MatchFlow
         /// Шаг «потрясите стакан сами»: круг на стакане перед ближайшим броском игрока после того, как он научился выбирать
         /// кости. Кнопка «Бросить» работает и здесь: застрять негде. Возвращает true, если шаг показан.
         /// </summary>
+        /// <summary>
+        /// Подсказки партии против соперника, по одной за ход: босс — его правила действуют на обоих; иначе — книга «?» с комбинациями.
+        /// Каждая один раз (порог побед — в Tutorial.asset). Не в партии обучения: там свои шаги.
+        /// </summary>
+        private void ShowOpponentHints(ProgressTracking progress, MatchHudWindow hud)
+        {
+            if (_tutorial.Guided)
+                return;
+
+            OpponentConfig opponent = null;
+            for (var i = 0; i < progress.Participants.Count; i++)
+            {
+                if (progress.Participants[i].Opponent != null)
+                    opponent = progress.Participants[i].Opponent;
+            }
+
+            if (opponent == null)
+                return;
+
+            if (opponent.IsBoss && _tutorial.ShouldShow(TutorialTrigger.BossMatch))
+            {
+                _tutorial.Show(TutorialTrigger.BossMatch);
+                return;
+            }
+
+            if (hud.RulesButton != null && _tutorial.ShouldShow(TutorialTrigger.RulesBook))
+                _tutorial.ShowPointing(TutorialTrigger.RulesBook, hud.RulesButton);
+        }
+
         private bool ShowGrabTip(int player)
         {
             if (!_presenter.ManualRollEnabled || !_tutorial.WasSeen(TutorialTrigger.ChooseDice) ||

@@ -75,13 +75,16 @@ namespace Zonk.Table
         private readonly IQuestService _quests;
         private readonly CampaignRewardCatchUp _catchUp;
         private readonly FirstSteps _steps;
+        private readonly IChestService _chest;
         private bool _first = true;
 
         public MenuState(IUiService ui, TableView table, StageDresser dresser, IPlatformService platform, LoadingScreenHolder loading,
             ShopFocus focus, ShopService shop, TutorialDirector tutorial, IPlayerLevel level, UiKit kit, MatchPresenter presenter,
             MatchAftermath aftermath, [Zenject.InjectOptional] IQuestService quests = null,
-            [Zenject.InjectOptional] CampaignRewardCatchUp catchUp = null, [Zenject.InjectOptional] FirstSteps steps = null)
+            [Zenject.InjectOptional] CampaignRewardCatchUp catchUp = null, [Zenject.InjectOptional] FirstSteps steps = null,
+            [Zenject.InjectOptional] IChestService chest = null)
         {
+            _chest = chest;
             _steps = steps;
             _quests = quests;
             _catchUp = catchUp;
@@ -126,6 +129,12 @@ namespace Zonk.Table
                     break;
                 case FirstStep.TryOn:
                     _tutorial.ShowGoal(TutorialTrigger.MenuLook, menu.ShopButton);
+                    break;
+                default:
+                    // Первый сундук готов и ни разу не открывался: показать, где он (обучение по ходу главы 1, 07.12).
+                    var chestButton = menu.ChestButton;
+                    if (_chest != null && _chest.IsEnabled && _chest.Ready > 0 && _chest.Opened == 0 && chestButton != null)
+                        _tutorial.ShowPointing(TutorialTrigger.ChestReady, chestButton);
                     break;
             }
         }

@@ -141,6 +141,9 @@ namespace Zonk.UI.Windows
 
         public bool HasRulesButton => _rulesButton != null;
 
+        /// <summary>Кнопка книги правил «?» (подсказка обучения «все комбинации там»); нет или скрыта — null.</summary>
+        public RectTransform RulesButton => _rulesButton != null && _rulesButton.gameObject.activeInHierarchy ? (RectTransform)_rulesButton.transform : null;
+
         public bool HasRulesStrip => _rulesPlate != null;
 
         public void EditorSetupRulesStrip(GameObject plate, TMP_Text text)

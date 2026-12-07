@@ -127,6 +127,9 @@ namespace Zonk.UI.Windows
         /// <summary>Кнопка магазина: первые шаги ведут примерить новую вещь.</summary>
         public RectTransform ShopButton => _shop != null && _shop.gameObject.activeInHierarchy ? (RectTransform)_shop.transform : null;
 
+        /// <summary>Кнопка сундука (подсказка «первый сундук готов»); нет или скрыта — null.</summary>
+        public RectTransform ChestButton => _chest != null && _chest.gameObject.activeInHierarchy ? (RectTransform)_chest.transform : null;
+
         /// <summary>Значки первых шагов: что сейчас ждёт игрока. Значок заданий горит сам (есть награда).</summary>
         public void SetAttention(bool campaign, bool dice, bool shop)
         {

@@ -709,14 +709,64 @@ namespace Zonk.Table
         /// </summary>
         private void PointOnboarding(CampaignWindow screen)
         {
-            if (_tutorial == null || _steps == null)
+            if (_tutorial == null)
                 return;
 
-            if (_steps.FreshDie != null && _tutorial.ShowGoal(TutorialTrigger.CampaignDice, screen.EditDiceButton))
+            if (_steps != null && _steps.FreshDie != null && _tutorial.ShowGoal(TutorialTrigger.CampaignDice, screen.EditDiceButton))
                 return;
 
-            if (_steps.NeedsCampaign && _tutorial.ShowGoal(TutorialTrigger.CampaignPlay, screen.PlayButton))
+            if (_steps != null && _steps.NeedsCampaign && _tutorial.ShowGoal(TutorialTrigger.CampaignPlay, screen.PlayButton))
+            {
                 _tutorial.EndOnboarding();
+                return;
+            }
+
+            PointChapterHints(screen);
+        }
+
+        /// <summary>
+        /// Обучение по ходу главы (07.12): одна подсказка за заход в окно, по важности — новая глава (и грозный босс в прошлой),
+        /// босс (его правила), звёзды, энергия, ставка. Каждая один раз; когда показывать — пороги побед в Tutorial.asset.
+        /// </summary>
+        private void PointChapterHints(CampaignWindow screen)
+        {
+            // Босс прошлой главы побеждён — окно само открылось на новой главе: поздравить и показать «<» назад,
+            // там теперь грозная версия босса.
+            var index = screen.ChapterIndex;
+            if (index > 0 && index < _progress.Chapters.Count && BossBeaten(_progress.Chapters[index - 1]) &&
+                TryPoint(TutorialTrigger.ChapterNext, screen.PreviousChapterButton))
+                return;
+
+            var selected = screen.Selected;
+            if (selected != null && selected.IsBoss && !_progress.IsBeaten(selected) && TryPoint(TutorialTrigger.BossSelect, screen.InfoText))
+                return;
+
+            if (TryPoint(TutorialTrigger.CampaignStars, screen.StarsList))
+                return;
+            if (TryPoint(TutorialTrigger.CampaignEnergy, screen.PlayButton))
+                return;
+            TryPoint(TutorialTrigger.CampaignStake, screen.StakeList);
+        }
+
+        private bool TryPoint(TutorialTrigger trigger, RectTransform target)
+        {
+            if (target == null || !_tutorial.ShouldShow(trigger))
+                return false;
+
+            _tutorial.ShowPointing(trigger, target);
+            return true;
+        }
+
+        private bool BossBeaten(ChapterConfig chapter)
+        {
+            for (var i = 0; i < chapter.Opponents.Count; i++)
+            {
+                var opponent = chapter.Opponents[i];
+                if (opponent != null && opponent.IsBoss)
+                    return _progress.IsBeaten(opponent);
+            }
+
+            return false;
         }
 
         /// <summary>Партия с соперником. true: игрок хочет ещё раз с тем же соперником.</summary>

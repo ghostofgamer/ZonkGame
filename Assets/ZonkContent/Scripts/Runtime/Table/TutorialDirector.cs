@@ -24,14 +24,17 @@ namespace Zonk.Table
         private readonly ISaveStore _saves;
         private readonly UiKit _kit;
         private readonly IAnalytics _analytics;
+        private readonly Zonk.Progress.ICampaignProgress _campaign;
         private readonly HashSet<string> _replayed = new HashSet<string>();
         private bool _replayCompleted;
         private TutorialTipWindow _tip;
         private bool _suspended;
         private CancellationTokenSource _tipCts;
 
-        public TutorialDirector(IUiService ui, GameConfig config, ISaveStore saves, UiKit kit, IAnalytics analytics)
+        public TutorialDirector(IUiService ui, GameConfig config, ISaveStore saves, UiKit kit, IAnalytics analytics,
+            [Zenject.InjectOptional] Zonk.Progress.ICampaignProgress campaign = null)
         {
+            _campaign = campaign;
             _ui = ui;
             _config = config;
             _saves = saves;
@@ -150,7 +153,50 @@ namespace Zonk.Table
             if ((IsGuidedStep(trigger) && !Guided) || (IsOnboardingStep(trigger) && !Onboarding))
                 return false;
 
-            return step != null && !string.IsNullOrEmpty(step.TextKey) && _saves.IsLoaded && !IsSeen(TriggerId(trigger));
+            return step != null && !string.IsNullOrEmpty(step.TextKey) && _saves.IsLoaded && !IsSeen(TriggerId(trigger))
+                   && WithinWins(step);
+        }
+
+        /// <summary>Пороги шага (TutorialStep.MinWins, MaxWins): сколько соперников кампании побеждено. Без кампании — да.</summary>
+        private bool WithinWins(TutorialStep step)
+        {
+            if (_campaign == null || (step.MaxWins <= 0 && step.MinWins <= 0))
+                return true;
+
+            var wins = CampaignWins;
+            return (step.MaxWins <= 0 || wins <= step.MaxWins) && wins >= step.MinWins;
+        }
+
+        /// <summary>Сколько соперников кампании побеждено (все главы, с грозными). Зовётся до показа шага: циклы без выделения памяти.</summary>
+        public int CampaignWins
+        {
+            get
+            {
+                if (_campaign == null)
+                    return 0;
+
+                var count = 0;
+                var chapters = _campaign.Chapters;
+                for (var c = 0; c < chapters.Count; c++)
+                {
+                    var chapter = chapters[c];
+                    if (chapter == null)
+                        continue;
+                    for (var i = 0; i < chapter.Opponents.Count; i++)
+                    {
+                        if (chapter.Opponents[i] != null && _campaign.IsBeaten(chapter.Opponents[i]))
+                            count++;
+                    }
+
+                    for (var i = 0; i < chapter.DreadBosses.Count; i++)
+                    {
+                        if (chapter.DreadBosses[i] != null && _campaign.IsBeaten(chapter.DreadBosses[i]))
+                            count++;
+                    }
+                }
+
+                return count;
+            }
         }
 
         /// <summary>Идёт партия обучения: шаги с целью работают только в ней и не мешают обычным партиям и игре вдвоём.</summary>

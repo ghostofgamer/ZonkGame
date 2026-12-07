@@ -624,12 +624,16 @@ namespace Zonk.Editor.Setup
                          TutorialTrigger.ManualRoll, TutorialTrigger.EndlessRun, TutorialTrigger.Tower, TutorialTrigger.ManualRollShake,
                          TutorialTrigger.MenuQuests, TutorialTrigger.QuestClaim, TutorialTrigger.MenuCampaign, TutorialTrigger.CampaignDice,
                          TutorialTrigger.CampaignPlay, TutorialTrigger.MenuDice, TutorialTrigger.DiceAdd, TutorialTrigger.MenuLook,
-                         TutorialTrigger.ShopEquip,
+                         TutorialTrigger.ShopEquip, TutorialTrigger.RulesBook, TutorialTrigger.CampaignStars, TutorialTrigger.CampaignEnergy,
+                         TutorialTrigger.CampaignStake, TutorialTrigger.BossSelect, TutorialTrigger.BossMatch, TutorialTrigger.ChapterNext,
+                         TutorialTrigger.ChestReady,
                      })
             {
                 if (tutorial.Find(trigger) != null)
                     continue;
-                tutorial.Steps.Add(new TutorialStep { Trigger = trigger, TextKey = "tutorial." + trigger });
+                var added = new TutorialStep { Trigger = trigger, TextKey = "tutorial." + trigger };
+                TutorialWins(added);
+                tutorial.Steps.Add(added);
                 EditorUtility.SetDirty(tutorial);
             }
 
@@ -639,7 +643,9 @@ namespace Zonk.Editor.Setup
                          TutorialTrigger.MainMenu, TutorialTrigger.BeforeFirstRoll, TutorialTrigger.ChooseDice, TutorialTrigger.AfterKeep, TutorialTrigger.ManualRoll,
                          TutorialTrigger.ManualRollShake, TutorialTrigger.MenuQuests, TutorialTrigger.QuestClaim, TutorialTrigger.MenuCampaign,
                          TutorialTrigger.CampaignDice, TutorialTrigger.CampaignPlay, TutorialTrigger.MenuDice, TutorialTrigger.DiceAdd,
-                         TutorialTrigger.MenuLook, TutorialTrigger.ShopEquip,
+                         TutorialTrigger.MenuLook, TutorialTrigger.ShopEquip, TutorialTrigger.RulesBook, TutorialTrigger.CampaignStars,
+                         TutorialTrigger.CampaignEnergy, TutorialTrigger.CampaignStake, TutorialTrigger.BossSelect, TutorialTrigger.ChapterNext,
+                         TutorialTrigger.ChestReady,
                      })
             {
                 var step = tutorial.Find(trigger);

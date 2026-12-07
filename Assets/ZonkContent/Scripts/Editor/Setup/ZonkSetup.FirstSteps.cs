@@ -68,5 +68,22 @@ namespace Zonk.Editor.Setup
             badge.objectReferenceValue = copy;
             return true;
         }
+
+        /// <summary>
+        /// Пороги шагов обучения по ходу главы 1 (07.12): сколько соперников кампании побеждено (обучение засчитывает Витю).
+        /// Звёзды — после первой победы в кампании, энергия — со второй, ставка — с третьей. Опытным игрокам после обновления
+        /// не объясняем (верхний порог). Босс, сундук и новая глава — без порога: случаются один раз сами.
+        /// </summary>
+        private static void TutorialWins(Zonk.Configs.TutorialStep step)
+        {
+            switch (step.Trigger)
+            {
+                case Zonk.Configs.TutorialTrigger.RulesBook: step.MaxWins = 2; break;
+                case Zonk.Configs.TutorialTrigger.CampaignStars: step.MinWins = 2; step.MaxWins = 4; break;
+                case Zonk.Configs.TutorialTrigger.CampaignEnergy: step.MinWins = 2; step.MaxWins = 5; break;
+                case Zonk.Configs.TutorialTrigger.CampaignStake: step.MinWins = 3; step.MaxWins = 6; break;
+                case Zonk.Configs.TutorialTrigger.ChapterNext: step.MaxWins = 6; break;
+            }
+        }
     }
 }
