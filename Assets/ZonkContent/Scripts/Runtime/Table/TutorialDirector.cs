@@ -325,6 +325,7 @@ namespace Zonk.Table
             {
                 tip = await _ui.OpenAsync<TutorialTipWindow>(cts.Token, w =>
                 {
+                    w.ApplyStyle(_config.Ui != null ? _config.Ui.Palette : null);
                     w.Setup(text);
                     w.SetCaption(caption);
                     w.KeepText(keepText);

@@ -592,6 +592,14 @@ namespace Zonk.Editor.Setup
         /// Затемнение с кругом, стрелка, надпись и компактная табличка в окне подсказки: в уже созданный префаб, один раз.
         /// Без SerializedObject: он при записи вернул бы поля, заданные здесь напрямую.
         /// </summary>
+        /// <summary>Только окно подсказки (светлая табличка, блокировка нажатий) — без полной генерации. Из консоли: -quit -executeMethod.</summary>
+        [MenuItem("Zonk/Setup/Upgrade Tutorial Tip")]
+        public static void UpgradeTutorialTip()
+        {
+            AddTutorialPointer();
+            AssetDatabase.SaveAssets();
+        }
+
         private static void AddTutorialPointer()
         {
             var sprite = TutorialArrowSprite();
@@ -613,6 +621,8 @@ namespace Zonk.Editor.Setup
                 if (window.EditorHasFocus)
                 {
                     AddTipCaptionPlate(root, window);
+                    AddTipPaper(root, window);
+                    AddTipBlocker(root, window);
                     PrefabUtility.SaveAsPrefabAsset(root, path);
                     return;
                 }
@@ -667,6 +677,8 @@ namespace Zonk.Editor.Setup
 
                 window.EditorSetupFocus(pointer, dimImage, caption, panel.gameObject);
                 AddTipCaptionPlate(root, window);
+                AddTipPaper(root, window);
+                AddTipBlocker(root, window);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
                 Debug.Log("[Zonk] TutorialTipWindow: focus added");
             }
@@ -674,6 +686,59 @@ namespace Zonk.Editor.Setup
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+        }
+
+        /// <summary>
+        /// Светлая табличка подсказки (07.12, решение автора): картинка таблички — тёмная рамка, внутри тонкая оранжевая линия
+        /// и кремовая «бумага» (UI_Plate с отступами). Слои первые среди детей: текст и кнопка поверх. Цвета ставит окно из палитры
+        /// (UiPalette.Tip*). Один раз: есть бумага — не трогает.
+        /// </summary>
+        private static void AddTipPaper(GameObject root, TutorialTipWindow window)
+        {
+            if (window.EditorHasPaper)
+                return;
+
+            var panel = root.transform.Find("Panel") as RectTransform;
+            var frame = panel != null ? panel.GetComponent<Image>() : null;
+            if (frame == null)
+                return;
+
+            var palette = _ui != null ? _ui.Palette : new UiPalette();
+            var accent = TipLayer("FrameAccent", panel, 7f, palette.TipAccent);
+            var paper = TipLayer("Paper", panel, 11f, palette.TipPaper);
+            accent.transform.SetSiblingIndex(0);
+            paper.transform.SetSiblingIndex(1);
+            frame.color = palette.TipInk;
+            window.EditorSetupPaper(frame, accent, paper);
+            Debug.Log("[Zonk] TutorialTipWindow: light paper added");
+        }
+
+        private static Image TipLayer(string name, RectTransform parent, float inset, Color color)
+        {
+            var rect = UiRect(name, parent);
+            Stretch(rect);
+            rect.offsetMin = new Vector2(inset, inset);
+            rect.offsetMax = new Vector2(-inset, -inset);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = ComicSpriteAsset("UI_Plate");
+            image.type = Image.Type.Sliced;
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        /// <summary>Затемнение ловит нажатия мимо цели (07.12, просьба автора): компонент на объекте затемнения. Один раз.</summary>
+        private static void AddTipBlocker(GameObject root, TutorialTipWindow window)
+        {
+            if (window.EditorHasBlocker)
+                return;
+
+            var dim = root.transform.Find("Spotlight");
+            if (dim == null)
+                return;
+
+            window.EditorSetupBlocker(dim.gameObject.AddComponent<TipClickBlocker>());
+            Debug.Log("[Zonk] TutorialTipWindow: click blocker added");
         }
 
         /// <summary>

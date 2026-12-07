@@ -115,6 +115,9 @@ namespace Zonk.UI.Windows
             _turnScore.Configure(_feel.TurnCountDuration, _feel.CountPunch, _feel.CountPunchDuration);
         }
 
+        /// <summary>Кнопка книги правил «?» (подсказка обучения «все комбинации там»); нет или скрыта — null.</summary>
+        public RectTransform RulesButton => _rulesButton != null && _rulesButton.gameObject.activeInHierarchy ? (RectTransform)_rulesButton.transform : null;
+
 #if UNITY_EDITOR
         public void EditorSetup(HudPlayerPanel[] players, TMP_Text turn, TMP_Text hint, UiButtonView roll, UiButtonView bank,
             UiButtonView pause, UiButtonView phrasesButton, RectTransform phrasesPanel, UiButtonView phraseTemplate)
@@ -140,9 +143,6 @@ namespace Zonk.UI.Windows
         }
 
         public bool HasRulesButton => _rulesButton != null;
-
-        /// <summary>Кнопка книги правил «?» (подсказка обучения «все комбинации там»); нет или скрыта — null.</summary>
-        public RectTransform RulesButton => _rulesButton != null && _rulesButton.gameObject.activeInHierarchy ? (RectTransform)_rulesButton.transform : null;
 
         public bool HasRulesStrip => _rulesPlate != null;
 

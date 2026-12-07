@@ -48,6 +48,14 @@ namespace Zonk.UI.Windows
         [Tooltip("Запас подложки вокруг текста надписи: по бокам и сверху-снизу")]
         [SerializeField] private Vector2 _captionPlatePadding = new Vector2(22f, 8f);
 
+        [Header("Светлый вид (07.12): рамка — картинка таблички, внутри линия и бумага. Нет в старом префабе — тёмный вид")]
+        [SerializeField] private Image _frame;
+        [SerializeField] private Image _frameAccent;
+        [SerializeField] private Image _paper;
+
+        [Tooltip("На затемнении: ловит нажатия мимо цели. Нет в старом префабе — нажатия проходят, как раньше")]
+        [SerializeField] private TipClickBlocker _blocker;
+
         [Tooltip("Табличка: у подсказки с целью не показывается")]
         [SerializeField] private GameObject _panel;
 
@@ -73,8 +81,6 @@ namespace Zonk.UI.Windows
         [Tooltip("Сколько секунд табличка «выпрыгивает». 0 — сразу")]
         [SerializeField] private float _explainPop = 0.35f;
 
-        [Tooltip("Цвет заголовка таблички")]
-        [SerializeField] private Color _explainTitleColor = new Color(1f, 0.78f, 0.24f);
 
         [Tooltip("Запас круга вокруг точки стола: 1 — впритык")]
         [SerializeField] private float _focusPadding = 1.25f;
@@ -158,9 +164,49 @@ namespace Zonk.UI.Windows
                 Destroy(_material);
         }
 
+        /// <summary>Выделение в текстах подсказок (Texts.csv): жёлтый тёмного вида. На светлой бумаге меняется на TipTitle.</summary>
+        private const string TextHighlight = "#FFC83D";
+
+        private string _titleHex = "FFC83D";
+
+        public bool EditorHasPaper => _paper != null;
+
+        public bool EditorHasBlocker => _blocker != null;
+
+        public void EditorSetupBlocker(TipClickBlocker blocker)
+        {
+            _blocker = blocker;
+        }
+
+        public void EditorSetupPaper(Image frame, Image accent, Image paper)
+        {
+            _frame = frame;
+            _frameAccent = accent;
+            _paper = paper;
+        }
+
+        /// <summary>Цвета светлой таблички из палитры. Задаётся до Setup. Без бумаги в префабе — прежний тёмный вид.</summary>
+        public void ApplyStyle(UiPalette palette)
+        {
+            if (palette == null || _paper == null)
+                return;
+
+            _titleHex = ColorUtility.ToHtmlStringRGB(palette.TipTitle);
+            if (_frame != null)
+                _frame.color = palette.TipInk;
+            if (_frameAccent != null)
+                _frameAccent.color = palette.TipAccent;
+            _paper.color = palette.TipPaper;
+            _text.color = palette.TipText;
+            if (_caption != null)
+                _caption.color = palette.TipTitle;
+            if (_captionPlate != null && _captionPlate.TryGetComponent<Image>(out var plate))
+                plate.color = palette.TipPaper;
+        }
+
         public void Setup(string text)
         {
-            _text.text = text;
+            _text.text = _titleHex == "FFC83D" || string.IsNullOrEmpty(text) ? text : text.Replace(TextHighlight, "#" + _titleHex);
             _ok.SetText(T("tutorial.ok"));
         }
 
@@ -212,7 +258,7 @@ namespace Zonk.UI.Windows
             var title = _caption != null && _caption.gameObject.activeSelf ? _caption.text : null;
             SetCaption(null);
             if (!string.IsNullOrEmpty(title))
-                _text.text = "<size=120%><b><color=#" + ColorUtility.ToHtmlStringRGB(_explainTitleColor) + ">" + title +
+                _text.text = "<size=120%><b><color=#" + _titleHex + ">" + title +
                              "</color></b></size>\n" + _text.text;
 
             _panelRect = (RectTransform)_panel.transform;
@@ -311,7 +357,11 @@ namespace Zonk.UI.Windows
             if (_pointer != null)
                 _pointer.gameObject.SetActive(true);
             if (_spotlight != null)
+            {
                 _spotlight.gameObject.SetActive(true);
+                // Затемнение ловит нажатия мимо цели (дырки — в MoveFocus, там и включается).
+                _spotlight.raycastTarget = false;
+            }
             if (_panel != null && _caption != null && _caption.gameObject.activeSelf && !_keepText)
                 _panel.SetActive(false);
             MoveFocus();
@@ -327,7 +377,12 @@ namespace Zonk.UI.Windows
         {
             var uiCamera = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
             if (!TargetOnScreen(uiCamera, out var screen, out var half, out var corner))
+            {
+                // Цели нет на экране: не запирать игрока — нажатия проходят.
+                if (_spotlight != null)
+                    _spotlight.raycastTarget = false;
                 return;
+            }
 
             if (_keepText && _panelRect != null)
                 PlaceExplain(uiCamera, screen, half);
@@ -336,6 +391,29 @@ namespace Zonk.UI.Windows
                 MoveSpotlight(uiCamera, screen, half, corner);
             if (_pointer != null)
                 MovePointer(uiCamera, screen, half.y);
+            UpdateHoles(screen, half);
+        }
+
+        /// <summary>
+        /// Дырки в затемнении: цель (и круги остальных костей). У объяснения дырок нет — сначала «Понятно».
+        /// </summary>
+        private void UpdateHoles(Vector2 screen, Vector2 half)
+        {
+            if (_blocker == null || _spotlight == null)
+                return;
+
+            _spotlight.raycastTarget = true;
+            _blocker.ClearHoles();
+            if (_keepText)
+                return;
+
+            var round = _targetRect == null;
+            _blocker.AddHole(screen, half, round);
+            if (!round || _worldCamera == null)
+                return;
+
+            for (var i = 0; i < _extraCount; i++)
+                _blocker.AddHole(_worldCamera.WorldToScreenPoint(_extraPoints[i]), half, true);
         }
 
         /// <summary>Центр цели, половина размера и скругление в пикселях экрана.</summary>
