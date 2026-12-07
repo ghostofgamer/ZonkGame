@@ -63,7 +63,7 @@ namespace Zonk.Table
         public void Show(TutorialTrigger trigger)
         {
             if (TakeText(trigger, out var text))
-                ShowTipAsync(text, null, null, null, false, default, 0f, null).Forget();
+                ShowTipAsync(text, KeepText(trigger) ? Caption(trigger, null) : null, null, null, false, default, 0f, null, null, KeepText(trigger)).Forget();
         }
 
         /// <summary>То же с кругом и стрелкой на элементе интерфейса.</summary>

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,6 +51,31 @@ namespace Zonk.UI.Windows
         [Tooltip("Табличка: у подсказки с целью не показывается")]
         [SerializeField] private GameObject _panel;
 
+        [Header("Объяснение: табличка рядом с целью (TutorialStep.KeepText)")]
+        [Tooltip("Размер таблички, единицы канваса")]
+        [SerializeField] private Vector2 _explainSize = new Vector2(700f, 300f);
+
+        [Tooltip("Размер текста: от и до (автоподбор)")]
+        [SerializeField] private Vector2 _explainFont = new Vector2(22f, 32f);
+
+        [Tooltip("Отступ текста от краёв таблички")]
+        [SerializeField] private float _explainPadding = 26f;
+
+        [Tooltip("Место под кнопкой «Понятно» внизу таблички")]
+        [SerializeField] private float _explainButtonRoom = 110f;
+
+        [Tooltip("Зазор между целью и табличкой")]
+        [SerializeField] private float _explainGap = 36f;
+
+        [Tooltip("Отступ таблички от края экрана")]
+        [SerializeField] private float _explainMargin = 24f;
+
+        [Tooltip("Сколько секунд табличка «выпрыгивает». 0 — сразу")]
+        [SerializeField] private float _explainPop = 0.35f;
+
+        [Tooltip("Цвет заголовка таблички")]
+        [SerializeField] private Color _explainTitleColor = new Color(1f, 0.78f, 0.24f);
+
         [Tooltip("Запас круга вокруг точки стола: 1 — впритык")]
         [SerializeField] private float _focusPadding = 1.25f;
 
@@ -74,9 +100,7 @@ namespace Zonk.UI.Windows
         private Material _material;
         private bool _hasTarget;
         private bool _keepText;
-        private int _panelSide;
         private RectTransform _panelRect;
-        private Vector2 _panelAnchorMin, _panelAnchorMax, _panelPivot, _panelPosition;
 
         // У подсказки с целью кнопки не видно, а «Назад» всё равно должна её закрыть: иначе пауза не откроется.
         public override void OnBackPressed()
@@ -175,48 +199,89 @@ namespace Zonk.UI.Windows
         }
 
         /// <summary>
-        /// Оставить текст подсказки и при стрелке с надписью (TutorialStep.KeepText): объяснение, а не «нажми сюда».
-        /// Панель текста встаёт на половину экрана без цели. Задаётся до PointAt.
+        /// Объяснение (TutorialStep.KeepText): крупная табличка рядом с целью, а не полоска внизу экрана — взгляд игрока
+        /// уже на круге и стрелке, текст должен быть там же. Заголовок (надпись шага) — жёлтым первой строкой таблички,
+        /// надпись над стрелкой не показывается. Табличка «выпрыгивает». Задаётся после Setup и SetCaption, до PointAt.
         /// </summary>
         public void KeepText(bool keep)
         {
             _keepText = keep;
+            if (!keep || _panel == null)
+                return;
+
+            var title = _caption != null && _caption.gameObject.activeSelf ? _caption.text : null;
+            SetCaption(null);
+            if (!string.IsNullOrEmpty(title))
+                _text.text = "<size=120%><b><color=#" + ColorUtility.ToHtmlStringRGB(_explainTitleColor) + ">" + title +
+                             "</color></b></size>\n" + _text.text;
+
+            _panelRect = (RectTransform)_panel.transform;
+            _panelRect.anchorMin = _panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+            _panelRect.pivot = new Vector2(0.5f, 0.5f);
+            _panelRect.sizeDelta = _explainSize;
+
+            // Текст на всю табличку над кнопкой, кнопка — внизу по центру.
+            var textRect = _text.rectTransform;
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = new Vector2(_explainPadding, _explainButtonRoom);
+            textRect.offsetMax = new Vector2(-_explainPadding, -_explainPadding);
+            _text.alignment = TextAlignmentOptions.Center;
+            _text.enableAutoSizing = true;
+            _text.fontSizeMin = _explainFont.x;
+            _text.fontSizeMax = _explainFont.y;
+
+            var okRect = (RectTransform)_ok.transform;
+            okRect.anchorMin = okRect.anchorMax = new Vector2(0.5f, 0f);
+            okRect.pivot = new Vector2(0.5f, 0f);
+            okRect.anchoredPosition = new Vector2(0f, _explainPadding * 0.75f);
+
+            if (_explainPop > 0f)
+            {
+                _panelRect.localScale = Vector3.one * 0.6f;
+                DG.Tweening.DOTween.To(() => _panelRect.localScale.x, v => _panelRect.localScale = new Vector3(v, v, 1f), 1f, _explainPop)
+                    .SetEase(DG.Tweening.Ease.OutBack).SetLink(gameObject);
+            }
         }
 
-        /// <summary>Цель в нижней половине — панель текста зеркально вверх, иначе на своё место (внизу). Меняется только при переходе.</summary>
-        private void PlacePanel(float targetY)
+        /// <summary>
+        /// Табличка объяснения рядом с целью: справа или слева (где просторнее), иначе снизу или сверху (над стрелкой),
+        /// и не за краем экрана. Считается каждый кадр (цель может двигаться), без выделения памяти.
+        /// </summary>
+        private void PlaceExplain(Camera uiCamera, Vector2 screen, Vector2 half)
         {
-            if (_panel == null)
+            var root = (RectTransform)_panelRect.parent;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, uiCamera, out var center))
                 return;
 
-            if (_panelRect == null)
-            {
-                _panelRect = (RectTransform)_panel.transform;
-                _panelAnchorMin = _panelRect.anchorMin;
-                _panelAnchorMax = _panelRect.anchorMax;
-                _panelPivot = _panelRect.pivot;
-                _panelPosition = _panelRect.anchoredPosition;
-            }
+            var area = root.rect;
+            var h = half / _canvas.scaleFactor;
+            var size = _explainSize * 0.5f;
+            var pointerRoom = _pointer != null ? _pointer.rect.height + _explainGap : 0f;
+            var right = area.xMax - (center.x + h.x);
+            var left = center.x - h.x - area.xMin;
+            var below = center.y - h.y - area.yMin;
+            var above = area.yMax - (center.y + h.y + pointerRoom);
+            var needX = size.x * 2f + _explainGap + _explainMargin;
+            var needY = size.y * 2f + _explainGap + _explainMargin;
 
-            var side = targetY < Screen.height * 0.5f ? 1 : -1;
-            if (side == _panelSide)
-                return;
-
-            _panelSide = side;
-            if (side > 0)
-            {
-                _panelRect.anchorMin = new Vector2(_panelAnchorMin.x, 1f - _panelAnchorMax.y);
-                _panelRect.anchorMax = new Vector2(_panelAnchorMax.x, 1f - _panelAnchorMin.y);
-                _panelRect.pivot = new Vector2(_panelPivot.x, 1f - _panelPivot.y);
-                _panelRect.anchoredPosition = new Vector2(_panelPosition.x, -_panelPosition.y);
-            }
+            Vector2 position;
+            if (right >= needX && right >= left)
+                position = new Vector2(center.x + h.x + _explainGap + size.x, center.y);
+            else if (left >= needX)
+                position = new Vector2(center.x - h.x - _explainGap - size.x, center.y);
+            else if (right >= needX)
+                position = new Vector2(center.x + h.x + _explainGap + size.x, center.y);
+            else if (below >= needY)
+                position = new Vector2(center.x, center.y - h.y - _explainGap - size.y);
+            else if (above >= needY)
+                position = new Vector2(center.x, center.y + h.y + pointerRoom + _explainGap + size.y);
             else
-            {
-                _panelRect.anchorMin = _panelAnchorMin;
-                _panelRect.anchorMax = _panelAnchorMax;
-                _panelRect.pivot = _panelPivot;
-                _panelRect.anchoredPosition = _panelPosition;
-            }
+                position = new Vector2(center.x, below >= above ? area.yMin + _explainMargin + size.y : area.yMax - _explainMargin - size.y);
+
+            position.x = Mathf.Clamp(position.x, area.xMin + _explainMargin + size.x, area.xMax - _explainMargin - size.x);
+            position.y = Mathf.Clamp(position.y, area.yMin + _explainMargin + size.y, area.yMax - _explainMargin - size.y);
+            _panelRect.localPosition = position;
         }
 
         /// <summary>Цель — элемент интерфейса или рамка вокруг двух соседних.</summary>
@@ -264,8 +329,8 @@ namespace Zonk.UI.Windows
             if (!TargetOnScreen(uiCamera, out var screen, out var half, out var corner))
                 return;
 
-            if (_keepText)
-                PlacePanel(screen.y);
+            if (_keepText && _panelRect != null)
+                PlaceExplain(uiCamera, screen, half);
 
             if (_spotlight != null)
                 MoveSpotlight(uiCamera, screen, half, corner);

@@ -644,7 +644,7 @@ namespace Zonk.Editor.Setup
                          TutorialTrigger.ManualRollShake, TutorialTrigger.MenuQuests, TutorialTrigger.QuestClaim, TutorialTrigger.MenuCampaign,
                          TutorialTrigger.CampaignDice, TutorialTrigger.CampaignPlay, TutorialTrigger.MenuDice, TutorialTrigger.DiceAdd,
                          TutorialTrigger.MenuLook, TutorialTrigger.ShopEquip, TutorialTrigger.RulesBook, TutorialTrigger.CampaignStars,
-                         TutorialTrigger.CampaignEnergy, TutorialTrigger.CampaignStake, TutorialTrigger.BossSelect, TutorialTrigger.ChapterNext,
+                         TutorialTrigger.CampaignEnergy, TutorialTrigger.CampaignStake, TutorialTrigger.BossSelect, TutorialTrigger.BossMatch, TutorialTrigger.ChapterNext,
                          TutorialTrigger.ChestReady,
                      })
             {
