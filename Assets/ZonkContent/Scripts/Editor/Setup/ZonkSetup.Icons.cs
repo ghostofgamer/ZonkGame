@@ -68,6 +68,19 @@ namespace Zonk.Editor.Setup
             Debug.Log("[Zonk] Cup icons baked: " + baked + ". Without a model (no icon): " + string.Join(", ", skipped));
         }
 
+        /// <summary>Только виды костей: переснять обрезанными по кубику, как особые кости (07.12). Прочие иконки не трогаются.</summary>
+        [MenuItem("Zonk/Art/Bake Dice Skin Icons", priority = 45)]
+        public static void BakeDiceSkinIconsMenu()
+        {
+            var baked = BakeShopIcons(out var skipped, "skin_");
+            Debug.Log("[Zonk] Dice skin icons baked: " + baked + ". Without a model (no icon): " + string.Join(", ", skipped));
+        }
+
+        private static bool IsDiceSkin(ContentConfig config)
+        {
+            return config is CosmeticItemConfig cosmetic && cosmetic.Slot != null && cosmetic.Slot.Id == Zonk.Table.SlotIds.DiceSkin;
+        }
+
         /// <summary>Только обычная кость: у неё иконки не было — пустая карточка в «Моих костях». Принятые иконки особых не трогаются.</summary>
         [MenuItem("Zonk/Art/Bake Standard Die Icon", priority = 45)]
         public static void BakeStandardDieIconMenu()
@@ -114,7 +127,9 @@ namespace Zonk.Editor.Setup
                         camera.Render();
                         ResetIconCamera(camera);
                         var path = IconsFolder + "/" + config.Id + ".png";
-                        WriteRender(target, path, config is DieConfig);
+                        // Виды костей обрезаются так же, как кости: в ряду набора обычная кость рисуется картинкой вида
+                        // (DieIcons) рядом с особыми — без обрезки кубик выходил вдвое мельче (замечание автора 07.12).
+                        WriteRender(target, path, config is DieConfig || IsDiceSkin(config));
                         written.Add(new KeyValuePair<Object, string>(config, path));
                         baked++;
                     }
