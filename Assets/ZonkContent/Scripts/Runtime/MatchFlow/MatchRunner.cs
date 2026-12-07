@@ -283,7 +283,6 @@ namespace Zonk.MatchFlow
             return controllers;
         }
 
-        private float ShakeFocusRadius => _config.Tutorial != null ? _config.Tutorial.ShakeFocusRadius : 0f;
 
         /// <summary>
         /// Шаги выбора костей. Круги сразу на всех костях с очками, остальные в тени: так видно, какие дают очки. Выбранная
@@ -565,7 +564,13 @@ namespace Zonk.MatchFlow
         {
             _tutorial.Hide();
             if (guidingGrab && _presenter.IsHoldingCup)
-                _tutorial.ShowPointing(TutorialTrigger.ManualRollShake, _table.Tray.Center, ShakeFocusRadius, _table.Camera.Camera);
+            {
+                // Рамка по всему лотку (07.12, предложение автора): бросать можно куда угодно в лоток, не в точку.
+                var tray = _table.Tray.transform;
+                var size = _table.Tray.Size * 0.5f;
+                _tutorial.ShowPointingArea(TutorialTrigger.ManualRollShake, _table.Tray.Center, tray.right * size.x, tray.forward * size.y,
+                    _table.Camera.Camera);
+            }
         }
 
         /// <summary>

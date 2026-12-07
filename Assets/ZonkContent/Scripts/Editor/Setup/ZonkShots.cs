@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
+using Cysharp.Threading.Tasks;
 using Zenject;
 using Zonk.Presentation;
 using Zonk.UI;
@@ -629,6 +630,8 @@ namespace Zonk.Editor.Setup
                     var target = info != null ? info.GetValue(tip) as RectTransform : null;
                     var under = UnderTop();
                     NewbieShot("tip_" + (under != null ? under.GetType().Name : "none"));
+                    if (under is MatchHudWindow && ShowShakePreview())
+                        return true;
                     if (target != null && target.gameObject.activeInHierarchy && FollowArrow(target))
                         return true;
 
@@ -790,6 +793,47 @@ namespace Zonk.Editor.Setup
         }
 
         private static bool _chapterNextVisited;
+        private static bool _shakeShown;
+
+        /// <summary>
+        /// Автопилот стакан не берёт, шаг «трясите и бросайте» сам не появится: один раз за прогон показать его рамку
+        /// по лотку поверх первой подсказки партии (снимок следующим кадром, «Понятно» — как обычно).
+        /// </summary>
+        private static async UniTaskVoid ShakePreviewAsync(IUiService ui, Action<TutorialTipWindow> setup)
+        {
+            var window = await ui.OpenAsync<TutorialTipWindow>(System.Threading.CancellationToken.None, setup);
+            await window.WaitCloseRequestAsync(System.Threading.CancellationToken.None);
+            await ui.CloseAsync(window, System.Threading.CancellationToken.None);
+        }
+
+        private static bool ShowShakePreview()
+        {
+            if (_shakeShown)
+                return false;
+
+            _shakeShown = true;
+            var context = UnityEngine.Object.FindAnyObjectByType<SceneContext>();
+            var ui = context != null && context.Container != null ? context.Container.TryResolve<IUiService>() : null;
+            var table = context != null && context.Container != null ? context.Container.TryResolve<Zonk.Presentation.TableView>() : null;
+            var texts = ProjectContext.Instance.Container.TryResolve<Base.Core.Localization.ILocalization>();
+            var palette = AssetDatabase.LoadAssetAtPath<UiConfig>("Assets/ZonkContent/Configs/Ui/UiConfig.asset");
+            if (ui == null || table == null || table.Tray == null || texts == null)
+                return false;
+
+            // Окно напрямую: шаг обучения в своём месте показывается по своим условиям, тут нужен только вид.
+            var tray = table.Tray.transform;
+            var size = table.Tray.Size * 0.5f;
+            ShakePreviewAsync(ui, w =>
+            {
+                w.ApplyStyle(palette != null ? palette.Palette : null);
+                w.Setup(texts.Get("tutorial.ManualRollShake"));
+                w.SetCaption(texts.Get("tutorial.caption.ManualRollShake"));
+                w.PointAtArea(table.Tray.Center, tray.right * size.x, tray.forward * size.y, table.Camera.Camera);
+            }).Forget();
+            Debug.Log("[Newbie] показ шага «трясите» рамкой по лотку");
+            _menuHandled = false;
+            return true;
+        }
 
         private static int CampaignWins()
         {

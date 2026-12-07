@@ -106,6 +106,10 @@ namespace Zonk.UI.Windows
         private Camera _worldCamera;
         private Vector3 _targetPoint;
         private float _targetRadius;
+        private bool _area;
+        private Vector3 _areaHalfX;
+        private Vector3 _areaHalfZ;
+        private static readonly Vector3[] AreaCorners = new Vector3[4];
         private Canvas _canvas;
         private Material _material;
         private bool _hasTarget;
@@ -360,10 +364,27 @@ namespace Zonk.UI.Windows
         {
             _targetPoint = point;
             _targetRadius = radius;
+            _area = false;
             _worldCamera = camera;
             _extraCount = others != null ? Mathf.Min(others.Count, MaxExtraCircles) : 0;
             for (var i = 0; i < _extraCount; i++)
                 _extraPoints[i] = others[i];
+            ShowFocus();
+        }
+
+        /// <summary>
+        /// Цель — прямоугольник стола (весь лоток: «бросайте сюда», 07.12, предложение автора): центр и половины сторон в мире.
+        /// Рамка по краям прямоугольника на экране, стрелка на верхний край. Нажатия не блокируются: игрок держит стакан
+        /// и может отпустить его мимо — взять снова должно получиться.
+        /// </summary>
+        public void PointAtArea(Vector3 center, Vector3 halfX, Vector3 halfZ, Camera camera)
+        {
+            _targetPoint = center;
+            _areaHalfX = halfX;
+            _areaHalfZ = halfZ;
+            _area = true;
+            _worldCamera = camera;
+            _extraCount = 0;
             ShowFocus();
         }
 
@@ -419,6 +440,12 @@ namespace Zonk.UI.Windows
             if (_blocker == null || _spotlight == null)
                 return;
 
+            if (_area)
+            {
+                _spotlight.raycastTarget = false;
+                return;
+            }
+
             _spotlight.raycastTarget = true;
             _blocker.ClearHoles();
             if (_keepText)
@@ -443,6 +470,28 @@ namespace Zonk.UI.Windows
                 Encapsulate(_targetRect, uiCamera, ref min, ref max);
                 if (_targetRectSecond != null)
                     Encapsulate(_targetRectSecond, uiCamera, ref min, ref max);
+
+                var padding = _rectPadding * _canvas.scaleFactor;
+                screen = (min + max) * 0.5f;
+                half = (max - min) * 0.5f + new Vector2(padding, padding);
+                corner = _rectCorner * _canvas.scaleFactor;
+                return true;
+            }
+
+            if (_area && _worldCamera != null)
+            {
+                AreaCorners[0] = _targetPoint - _areaHalfX - _areaHalfZ;
+                AreaCorners[1] = _targetPoint + _areaHalfX - _areaHalfZ;
+                AreaCorners[2] = _targetPoint + _areaHalfX + _areaHalfZ;
+                AreaCorners[3] = _targetPoint - _areaHalfX + _areaHalfZ;
+                var min = new Vector2(float.MaxValue, float.MaxValue);
+                var max = new Vector2(float.MinValue, float.MinValue);
+                for (var i = 0; i < AreaCorners.Length; i++)
+                {
+                    Vector2 point = _worldCamera.WorldToScreenPoint(AreaCorners[i]);
+                    min = Vector2.Min(min, point);
+                    max = Vector2.Max(max, point);
+                }
 
                 var padding = _rectPadding * _canvas.scaleFactor;
                 screen = (min + max) * 0.5f;

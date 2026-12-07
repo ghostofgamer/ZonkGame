@@ -313,7 +313,15 @@ namespace Zonk.Table
             return step != null && step.KeepText;
         }
 
-        private async UniTaskVoid ShowTipAsync(string text, string caption, RectTransform target, RectTransform second, bool hasPoint, Vector3 point, float radius, Camera camera, IReadOnlyList<Vector3> others = null, bool keepText = false)
+        /// <summary>То же с рамкой по прямоугольнику стола (весь лоток): центр и половины сторон в мире.</summary>
+        public void ShowPointingArea(TutorialTrigger trigger, Vector3 center, Vector3 halfX, Vector3 halfZ, Camera camera)
+        {
+            if (TakeText(trigger, out var text))
+                ShowTipAsync(text, Caption(trigger, null), null, null, true, center, 0f, camera, null, false, true, halfX, halfZ).Forget();
+        }
+
+        private async UniTaskVoid ShowTipAsync(string text, string caption, RectTransform target, RectTransform second, bool hasPoint, Vector3 point, float radius, Camera camera, IReadOnlyList<Vector3> others = null, bool keepText = false,
+            bool area = false, Vector3 halfX = default, Vector3 halfZ = default)
         {
             // Прежняя подсказка закрывается: видна только последняя.
             Hide();
@@ -331,6 +339,8 @@ namespace Zonk.Table
                     w.KeepText(keepText);
                     if (target != null)
                         w.PointAt(target, second);
+                    else if (area)
+                        w.PointAtArea(point, halfX, halfZ, camera);
                     else if (hasPoint)
                         w.PointAt(point, radius, camera, others);
                 });
