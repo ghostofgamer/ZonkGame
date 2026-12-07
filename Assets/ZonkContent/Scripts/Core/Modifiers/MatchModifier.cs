@@ -200,6 +200,21 @@ namespace Zonk.Core.Modifiers
         public override string DescriptionKey => "rule.opponentStarts";
     }
 
+    /// <summary>
+    /// Первым ходит игрок — первый в списке (местный игрок). Поблажка первых соперников кампании: в короткой партии
+    /// первый ход заметно помогает. Видно до партии, как все правила.
+    /// </summary>
+    [Serializable]
+    public sealed class PlayerStartsModifier : MatchModifier
+    {
+        public override int ChooseFirstPlayer(int proposed, int playerCount)
+        {
+            return 0;
+        }
+
+        public override string DescriptionKey => "rule.playerStarts";
+    }
+
     /// <summary>Страховка: при Зонке KeepPercent% сгоревших очков хода остаются на счету. Обычно личное правило (находка).</summary>
     [Serializable]
     public sealed class ZonkInsuranceModifier : MatchModifier

@@ -67,6 +67,41 @@ namespace Zonk.UI.Windows
             _kit = kit;
         }
 
+        private FirstSteps _steps;
+        private TutorialDirector _tutorial;
+
+        // Новая кость, на которую показывает стрелка первых шагов: положил её или закрыл окно — шаг сделан.
+        private DieConfig _pointed;
+
+        [Inject]
+        public void InjectFirstSteps([InjectOptional] FirstSteps steps, [InjectOptional] TutorialDirector tutorial)
+        {
+            _steps = steps;
+            _tutorial = tutorial;
+        }
+
+        /// <summary>Первые шаги: новая кость не в наборе — стрелка на её карточку.</summary>
+        private void PointFreshDie()
+        {
+            if (_steps == null || _tutorial == null)
+                return;
+
+            var die = _steps.FreshDie;
+            if (die != null && _cards.TryGetValue(die, out var card) &&
+                _tutorial.ShowGoal(TutorialTrigger.DiceAdd, (RectTransform)card.transform))
+                _pointed = die;
+        }
+
+        private void FinishPointing()
+        {
+            if (_pointed == null)
+                return;
+
+            _steps.MarkTried(_pointed);
+            _pointed = null;
+            _tutorial.Hide();
+        }
+
 #if UNITY_EDITOR
         public void EditorSetup(TMP_Text title, RectTransform presets, UiButtonView presetTemplate, UiButtonView allStandard,
             UiButtonView back, RectTransform items, ShopCardView cardPrefab, TMP_Text slotName, TMP_Text description,
@@ -141,12 +176,15 @@ namespace Zonk.UI.Windows
             for (var i = 0; i < view.Dice.Count; i++)
                 view[i].Clicked += _dieClicked;
 
+            PointFreshDie();
             try
             {
                 await WaitCloseRequestAsync(ct);
             }
             finally
             {
+                // Видел новую кость в окне — больше в «Мои кости» не зовём, даже если не положил.
+                FinishPointing();
                 for (var i = 0; i < view.Dice.Count; i++)
                     view[i].Clicked -= _dieClicked;
 
@@ -199,6 +237,8 @@ namespace Zonk.UI.Windows
 
             _loadout.SetDie(_slot, die);
             _table.Sound.Play(Sfx.Click);
+            if (die == _pointed)
+                FinishPointing();
             Reload();
         }
 
@@ -218,6 +258,9 @@ namespace Zonk.UI.Windows
             _dice = _loadout.GetDice();
             _slot = Mathf.Clamp(_slot, 0, _dice.Count - 1);
             BuildCards();
+            // Карточки собраны заново: стрелка первых шагов переезжает на новую карточку той же кости.
+            if (_pointed != null && _cards.TryGetValue(_pointed, out var pointedCard))
+                _tutorial.MoveTip((RectTransform)pointedCard.transform);
             ShowTable();
             Refresh();
         }

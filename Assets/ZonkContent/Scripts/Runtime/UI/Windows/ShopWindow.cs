@@ -509,11 +509,21 @@ namespace Zonk.UI.Windows
                 SelectItem(_current);
         }
 
+        /// <summary>Кнопка «Надеть» (или «Поставить на место», «Отметить») выбранной вещи, если её можно надеть; иначе null.</summary>
+        public RectTransform EquipButton { get; private set; }
+
+        /// <summary>Выбранная вещь.</summary>
+        public ContentConfig Current => _current;
+
+        /// <summary>Игрок надел вещь (первые шаги убирают стрелку).</summary>
+        public event System.Action<CosmeticItemConfig> Equipped;
+
         private void SelectItem(ContentConfig item)
         {
             foreach (var pair in _cards)
                 pair.Value.SetSelected(pair.Key == item);
 
+            EquipButton = null;
             ClearDetails();
             _itemName.text = item != null ? T(item.NameKey) : string.Empty;
             if (item == null)
@@ -569,9 +579,14 @@ namespace Zonk.UI.Windows
                         selected ? UiColors.ButtonMuted : UiColors.ButtonAccent, () =>
                         {
                             _loadout.Toggle(multi);
+                            var on = _loadout.IsEquipped(multi);
                             SelectSlot(_slot);
                             SelectItem(multi);
+                            if (on)
+                                Equipped?.Invoke(multi);
                         });
+                    if (!selected)
+                        EquipButton = (RectTransform)toggle.transform;
                     toggle.Interactable = !(selected && _loadout.GetEquippedSet(multi.Slot).Count <= 1);
                     DetailText(T("shop.multiHint"), UiColors.TextMuted);
                 }
@@ -596,12 +611,15 @@ namespace Zonk.UI.Windows
                     }
                     else
                     {
-                        DetailButton(T("shop.putOnSpot", _spot + 1), UiColors.ButtonAccent, () =>
+                        var put = DetailButton(T("shop.putOnSpot", _spot + 1), UiColors.ButtonAccent, () =>
                         {
                             _loadout.EquipAt(onSpots, _spot);
                             _justEquipped = onSpots;
                             SelectSlot(_slot);
+                            Equipped?.Invoke(onSpots);
                         });
+                        if (placedAt < 0)
+                            EquipButton = (RectTransform)put.transform;
                         if (placedAt >= 0)
                             DetailText(T("shop.onSpotNow", placedAt + 1), UiColors.TextMuted);
                     }
@@ -614,8 +632,11 @@ namespace Zonk.UI.Windows
                         _loadout.Equip(cosmetic);
                         _justEquipped = cosmetic;
                         SelectSlot(_slot);
+                        Equipped?.Invoke(cosmetic);
                     });
                     button.Interactable = !equipped;
+                    if (!equipped)
+                        EquipButton = (RectTransform)button.transform;
                 }
                 else
                 {

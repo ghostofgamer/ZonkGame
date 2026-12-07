@@ -46,6 +46,14 @@ namespace Zonk.UI
         public Color Save = new Color(1f, 0.55f, 0.25f, 1f);
         public Color Token = new Color(1f, 0.82f, 0.35f, 1f);
 
+        [Header("Карточки соперников кампании: обычные — один цвет, босс — красный, побеждённый — зелёный штамп")]
+        public Color CardOpponent = new Color(0.27f, 0.42f, 0.62f, 1f);
+        public Color CardBoss = new Color(0.72f, 0.16f, 0.14f, 1f);
+        public Color CardDread = new Color(0.36f, 0.07f, 0.1f, 1f);
+        public Color CardLocked = new Color(0.24f, 0.23f, 0.22f, 1f);
+        public Color CardRing = new Color(1f, 0.82f, 0.35f, 1f);
+        public Color CardStamp = new Color(0.2f, 0.78f, 0.3f, 1f);
+
         [Header("Тактики находок забега: цвет слова на карточке (не совпадать с цветами редкости: серый, синий, фиолетовый, золотой)")]
         public Color TacticRisky = new Color(1f, 0.36f, 0.29f, 1f);
         public Color TacticCareful = new Color(0.22f, 0.92f, 0.8f, 1f);

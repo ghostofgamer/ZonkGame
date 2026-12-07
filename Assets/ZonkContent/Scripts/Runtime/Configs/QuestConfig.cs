@@ -7,6 +7,8 @@ namespace Zonk.Configs
     {
         Daily = 0,
         Weekly = 1,
+        /// <summary>Стартовое: выдаётся один раз на всю игру (первая партия), висит, пока награда не забрана.</summary>
+        Starter = 2,
     }
 
     /// <summary>

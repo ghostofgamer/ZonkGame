@@ -149,6 +149,11 @@ namespace Zonk.Editor.Setup
             var aiBalanced = Ai("balanced", new ValueSelection { DieValue = 60 }, new ThresholdRisk(), 0.06f);
             var aiExpert = Ai("expert", new ValueSelection { DieValue = 60 },
                 new ThresholdRisk { BankAt = new[] { 300, 300, 400, 700, 2000, 100000 }, BehindAggression = 0.7f, AheadCaution = 0.4f, Jitter = 0.05f }, 0f);
+            // Начало кампании (v5, 03.12): «растяпа» откладывает по одной кости и забирает по 100–300, «ученик» в 40% бросков
+            // откладывает жадно. Против «среднего игрока» в главе 1: 80% и 71% побед игрока (CampaignStartTests).
+            Ai("rookie", new MinimalSelection(), new RookieRisk { BankAt = 100, MaxTurn = 300, RecklessDice = 3, RecklessChance = 0.5f }, 0.1f);
+            Ai("learner", new MinimalSelection { Chance = 0.6f },
+                new RookieRisk { BankAt = 100, MaxTurn = 300, RecklessDice = 3, RecklessChance = 0.5f }, 0.1f);
 
             var friendly = Reactions("friendly", new[]
             {
@@ -395,8 +400,10 @@ namespace Zonk.Editor.Setup
 
             // Особые кости за первую победу над обычными соперниками (у боссов и части соперников награды выше).
             EnsureContentReward(vitya, worn);
-            EnsureContentReward(klava, middle);
-            EnsureContentReward(petrovich, edges);
+            // Глава 1 v6 (03.12): кость — за первого и за босса, между ними вещи на стол (Клава, Петрович, Семёныч — RetuneCampaignV6).
+            EnsureContentReward(klava, ItemAt("skin_ruby"));
+            EnsureContentReward(petrovich, ItemAt("cup_barrel"));
+            EnsureContentReward(OpponentAt("semenych"), ItemAt("decor_cards"));
             EnsureContentReward(lutik, bone);
             EnsureContentReward(gustav, sharper);
 
@@ -612,7 +619,13 @@ namespace Zonk.Editor.Setup
             }
 
             // Новые моменты обучения — и в уже созданный ассет, если их там нет.
-            foreach (var trigger in new[] { TutorialTrigger.ManualRoll, TutorialTrigger.EndlessRun, TutorialTrigger.Tower, TutorialTrigger.ManualRollShake })
+            foreach (var trigger in new[]
+                     {
+                         TutorialTrigger.ManualRoll, TutorialTrigger.EndlessRun, TutorialTrigger.Tower, TutorialTrigger.ManualRollShake,
+                         TutorialTrigger.MenuQuests, TutorialTrigger.QuestClaim, TutorialTrigger.MenuCampaign, TutorialTrigger.CampaignDice,
+                         TutorialTrigger.CampaignPlay, TutorialTrigger.MenuDice, TutorialTrigger.DiceAdd, TutorialTrigger.MenuLook,
+                         TutorialTrigger.ShopEquip,
+                     })
             {
                 if (tutorial.Find(trigger) != null)
                     continue;
@@ -621,7 +634,13 @@ namespace Zonk.Editor.Setup
             }
 
             // Шаги с целью: короткая надпись над стрелкой. Ручную правку не затираем.
-            foreach (var trigger in new[] { TutorialTrigger.MainMenu, TutorialTrigger.BeforeFirstRoll, TutorialTrigger.ChooseDice, TutorialTrigger.AfterKeep, TutorialTrigger.ManualRoll, TutorialTrigger.ManualRollShake })
+            foreach (var trigger in new[]
+                     {
+                         TutorialTrigger.MainMenu, TutorialTrigger.BeforeFirstRoll, TutorialTrigger.ChooseDice, TutorialTrigger.AfterKeep, TutorialTrigger.ManualRoll,
+                         TutorialTrigger.ManualRollShake, TutorialTrigger.MenuQuests, TutorialTrigger.QuestClaim, TutorialTrigger.MenuCampaign,
+                         TutorialTrigger.CampaignDice, TutorialTrigger.CampaignPlay, TutorialTrigger.MenuDice, TutorialTrigger.DiceAdd,
+                         TutorialTrigger.MenuLook, TutorialTrigger.ShopEquip,
+                     })
             {
                 var step = tutorial.Find(trigger);
                 if (step == null || !string.IsNullOrEmpty(step.CaptionKey))
@@ -679,6 +698,10 @@ namespace Zonk.Editor.Setup
 
             // Кампания v4: кривая сложности 10 глав (ИИ, кости, цели глав 1–4), один раз.
             RetuneCampaignV4(set.Config);
+
+            // Кампания v5: начало главы 1 проще и с ровным ростом (отказ VK 03.12, п. 4.1.6.4), один раз.
+            RetuneCampaignV5(set.Config);
+            RetuneCampaignV6(set.Config);
 
             if (set.Config.Ui == null)
             {
@@ -767,6 +790,8 @@ namespace Zonk.Editor.Setup
         /// </summary>
         private static void BuildQuests(CurrencyConfig coins, CurrencyConfig energy, DieConfig[] specialDice)
         {
+            // Стартовое задание (03.12): одно на всю игру, выполняется партией обучения; после неё меню ведёт забрать награду.
+            Quest("first_match", QuestPeriod.Starter, "quest.firstMatch", 1f, new PlayMatchesGoal { Target = 1 }, Gift(coins, 100));
             Quest("play", QuestPeriod.Daily, "quest.play", 1f, new PlayMatchesGoal { Target = 3 }, Gift(coins, 50));
             Quest("win", QuestPeriod.Daily, "quest.win", 1f, new WinMatchesGoal { Target = 2 }, Gift(coins, 80));
             Quest("bank", QuestPeriod.Daily, "quest.bank", 1f, new BankPointsGoal { Target = 3000 }, Gift(coins, 60));
@@ -829,7 +854,7 @@ namespace Zonk.Editor.Setup
         private static QuestConfig Quest(string id, QuestPeriod period, string textKey, float weight, QuestGoal goal,
             params Reward[] rewards)
         {
-            var folder = period == QuestPeriod.Daily ? "Daily" : "Weekly";
+            var folder = period == QuestPeriod.Daily ? "Daily" : period == QuestPeriod.Weekly ? "Weekly" : "Starter";
             return Asset<QuestConfig>(ConfigsFolder + "/Quests/" + folder + "/Quest_" + id + ".asset", q =>
             {
                 Identity(q, "quest_" + id, textKey);

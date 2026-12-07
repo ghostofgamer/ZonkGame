@@ -67,6 +67,9 @@ namespace Zonk.Table
             _ui = ui;
         }
 
+        /// <summary>Что выдала последняя партия (ShowAsync), с удвоением: режим показывает новые вещи (NewItemNotice).</summary>
+        public IReadOnlyList<GrantedReward> LastGranted { get; private set; } = new List<GrantedReward>();
+
         /// <summary>Показывает итоги. rewards выдаются здесь; удвоение: те же валютные награды ещё раз за рекламу.</summary>
         public async UniTask<ResultsChoice> ShowAsync(MatchOutcome outcome, IReadOnlyList<MatchParticipant> participants,
             IReadOnlyList<Reward> rewards, string interstitialTrigger, bool canAgain, CancellationToken ct,
@@ -106,6 +109,7 @@ namespace Zonk.Table
             var xp = vsAi ? RecordLocalMatch(outcome, participants, localWon) : default(XpGain?);
 
             var granted = localWon && rewards != null ? _granter.Grant(rewards) : new List<GrantedReward>();
+            LastGranted = granted;
             if (localWon)
                 AddWinBonus(granted, xp.HasValue && xp.Value.FirstWinXp > 0);
             // Уже выданное вне наград режима (выигрыш ставки): показывается, но не удваивается рекламой.
@@ -587,14 +591,29 @@ namespace Zonk.Table
         private readonly IUiService _ui;
         private readonly Zonk.Analytics.GameAnalytics _analytics;
         private readonly IGameSettings _settings;
+        private readonly NewItemNotice _notice;
+        private readonly FirstSteps _steps;
+        private readonly ShopFocus _focus;
+        private readonly TutorialDirector _tutorial;
+
+        // Игрок нажал «Посмотреть» у новой вещи: после партии — в магазин на ней.
+        private bool _goShop;
+        private readonly CampaignStamp _stamp;
 
         public CampaignState(UiKit kit, TableView table, ICampaignProgress progress, IWallet wallet, GameConfig config,
             ILoadout loadout, OwnedContent owned, ModeMatch match, MatchAftermath aftermath, StageDresser dresser,
             IUiService ui, RewardGranter granter, PlayerStats stats, EnergyGate energy,
             [Zenject.InjectOptional] ITalents talents, [Zenject.InjectOptional] Zonk.Analytics.GameAnalytics analytics = null,
-            [Zenject.InjectOptional] IGameSettings settings = null)
+            [Zenject.InjectOptional] IGameSettings settings = null, [Zenject.InjectOptional] NewItemNotice notice = null,
+            [Zenject.InjectOptional] ShopFocus focus = null, [Zenject.InjectOptional] TutorialDirector tutorial = null,
+            [Zenject.InjectOptional] CampaignStamp stamp = null, [Zenject.InjectOptional] FirstSteps steps = null)
         {
+            _steps = steps;
             _settings = settings;
+            _notice = notice;
+            _focus = focus;
+            _stamp = stamp ?? new CampaignStamp();
+            _tutorial = tutorial;
             _analytics = analytics;
             _talents = talents;
             _energy = energy;
@@ -624,10 +643,20 @@ namespace Zonk.Table
                 int stake;
                 var editDice = false;
                 var allowSpecial = _config.CampaignMode == null || _config.CampaignMode.AllowSpecialDice;
+                // Штамп только что побеждённого: окно строит карточку без него, потом «шлёпает» (не мелькает до анимации).
+                var stamped = _stamp.Take();
                 var screen = await _ui.OpenAsync<CampaignWindow>(ct,
-                    w => w.Setup(_progress, _config, _loadout, _owned.Dice(allowSpecial)));
+                    w =>
+                    {
+                        w.StampPending = stamped;
+                        w.Setup(_progress, _config, _loadout, _owned.Dice(allowSpecial));
+                    });
                 try
                 {
+                    PointOnboarding(screen);
+                    if (stamped != null)
+                        StampAsync(screen, stamped).Forget();
+
                     opponent = await screen.WaitChoiceAsync(ct);
                     chapter = screen.Chapter;
                     stake = screen.Stake;
@@ -635,6 +664,7 @@ namespace Zonk.Table
                 }
                 finally
                 {
+                    _tutorial?.Hide();
                     await _ui.CloseAsync(screen, CancellationToken.None);
                 }
 
@@ -661,10 +691,32 @@ namespace Zonk.Table
                 if (!await PayEnergyAsync(opponent, ct))
                     continue;
 
-                while (await PlayAsync(chapter, opponent, stake, ct) && await PayEnergyAsync(opponent, ct))
+                while (await PlayAsync(chapter, opponent, stake, ct) && !_goShop && await PayEnergyAsync(opponent, ct))
                 {
                 }
+
+                if (_goShop)
+                {
+                    _goShop = false;
+                    return TableStateIds.Shop;
+                }
             }
+        }
+
+        /// <summary>
+        /// Первые шаги в кампании: новая кость не в наборе — стрелка на «Изменить» (положить её), иначе, пока в первой главе
+        /// побеждён только соперник обучения, — на «Играть» у следующего соперника.
+        /// </summary>
+        private void PointOnboarding(CampaignWindow screen)
+        {
+            if (_tutorial == null || _steps == null)
+                return;
+
+            if (_steps.FreshDie != null && _tutorial.ShowGoal(TutorialTrigger.CampaignDice, screen.EditDiceButton))
+                return;
+
+            if (_steps.NeedsCampaign && _tutorial.ShowGoal(TutorialTrigger.CampaignPlay, screen.PlayButton))
+                _tutorial.EndOnboarding();
         }
 
         /// <summary>Партия с соперником. true: игрок хочет ещё раз с тем же соперником.</summary>
@@ -710,6 +762,8 @@ namespace Zonk.Table
             var me = players[0];
             var won = result.Won;
             var firstWin = won && _progress.MarkBeaten(opponent);
+            if (firstWin)
+                _stamp.Pending = opponent;
             // Воронка кампании: сдача тоже попытка (игрок дошёл до соперника и не справился).
             if (_analytics != null)
             {
@@ -758,8 +812,8 @@ namespace Zonk.Table
             }
 
             var choice = await _aftermath.ShowAsync(outcome, players, rewards, mode != null ? mode.InterstitialTrigger : null,
-                true, ct, stakeRewards, notes, won ? _progress.GetStarMask(opponent) : 0, won ? StarsText.MaxStars(opponent) : 0,
-                nextGoal: won ? NextOpponentText(chapter) : null);
+                !won, ct, stakeRewards, notes, won ? _progress.GetStarMask(opponent) : 0, won ? StarsText.MaxStars(opponent) : 0,
+                nextGoal: won ? NextOpponentText(chapter) : null, menuText: _kit.T("results.toCampaign"));
 
             _dresser.ApplyEquipped();
 
@@ -769,7 +823,32 @@ namespace Zonk.Table
                 _progress.MarkOutroSeen(chapter);
             }
 
+            // Новые вещи — окном со значком: «Посмотреть» ведёт к кости («Мои кости») или в магазин на вещи.
+            if (_notice != null && won)
+            {
+                var look = await _notice.ShowAsync(_aftermath.LastGranted, ct);
+                if (look != null && _focus != null)
+                {
+                    _focus.Item = look;
+                    _goShop = true;
+                    return false;
+                }
+            }
+
             return choice == ResultsChoice.Again;
+        }
+
+        /// <summary>Штамп «пройден» на карточке побеждённого: шлепок и звук удара, когда он лёг.</summary>
+        private async UniTaskVoid StampAsync(CampaignWindow screen, OpponentConfig opponent)
+        {
+            try
+            {
+                if (await screen.PlayStampAsync(opponent, screen.GetCancellationTokenOnDestroy()))
+                    _table.Sound.Play(Sfx.Thud, 1f, 0.05f);
+            }
+            catch (System.OperationCanceledException)
+            {
+            }
         }
 
         /// <summary>Следующий соперник главы, которого ещё не победили; все побеждены — пусто.</summary>

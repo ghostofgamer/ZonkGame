@@ -41,6 +41,12 @@ namespace Zonk.UI.Windows
         [Tooltip("Короткая надпись над стрелкой, дочерняя у стрелки")]
         [SerializeField] private TMP_Text _caption;
 
+        [Tooltip("Подложка под надписью (соседняя, ниже по порядку): надпись не смешивается с кнопками под ней. Нет — без подложки")]
+        [SerializeField] private RectTransform _captionPlate;
+
+        [Tooltip("Запас подложки вокруг текста надписи: по бокам и сверху-снизу")]
+        [SerializeField] private Vector2 _captionPlatePadding = new Vector2(22f, 8f);
+
         [Tooltip("Табличка: у подсказки с целью не показывается")]
         [SerializeField] private GameObject _panel;
 
@@ -85,6 +91,13 @@ namespace Zonk.UI.Windows
             _caption = caption;
         }
 
+        public bool EditorHasCaptionPlate => _captionPlate != null;
+
+        public void EditorSetupCaptionPlate(RectTransform plate)
+        {
+            _captionPlate = plate;
+        }
+
         public void EditorSetup(TMP_Text text, UiButtonView ok)
         {
             _text = text;
@@ -107,6 +120,8 @@ namespace Zonk.UI.Windows
 
             if (_caption != null)
                 _caption.gameObject.SetActive(false);
+            if (_captionPlate != null)
+                _captionPlate.gameObject.SetActive(false);
         }
 
         private void OnDestroy()
@@ -128,7 +143,31 @@ namespace Zonk.UI.Windows
                 return;
 
             _caption.text = caption;
-            _caption.gameObject.SetActive(!string.IsNullOrEmpty(caption));
+            var visible = !string.IsNullOrEmpty(caption);
+            _caption.gameObject.SetActive(visible);
+            if (_captionPlate != null)
+                _captionPlate.gameObject.SetActive(visible);
+            if (visible)
+            {
+                // Размер текста нужен сразу: подложка ложится по нему (автоподбор размера уже применён).
+                _caption.ForceMeshUpdate();
+                FitCaptionPlate();
+            }
+        }
+
+        /// <summary>Подложка по границам текста надписи, с запасом. Зовётся при смене текста и сдвиге надписи.</summary>
+        private void FitCaptionPlate()
+        {
+            if (_captionPlate == null || _caption == null || !_caption.gameObject.activeSelf)
+                return;
+
+            var bounds = _caption.textBounds;
+            var captionRect = _caption.rectTransform;
+            _captionPlate.anchorMin = captionRect.anchorMin;
+            _captionPlate.anchorMax = captionRect.anchorMax;
+            _captionPlate.pivot = new Vector2(0.5f, 0.5f);
+            _captionPlate.anchoredPosition = captionRect.anchoredPosition + (Vector2)bounds.center;
+            _captionPlate.sizeDelta = (Vector2)bounds.size + _captionPlatePadding * 2f;
         }
 
         /// <summary>Цель — элемент интерфейса или рамка вокруг двух соседних.</summary>
@@ -272,6 +311,7 @@ namespace Zonk.UI.Windows
             var position = captionRect.anchoredPosition;
             position.x = Mathf.Clamp(local.x, parent.rect.center.x - room, parent.rect.center.x + room) - local.x;
             captionRect.anchoredPosition = position;
+            FitCaptionPlate();
         }
     }
 }

@@ -52,5 +52,42 @@ MonoBehaviour:
   - Trigger: 12
     TextKey: tutorial.ManualRollShake
     CaptionKey: tutorial.caption.ManualRollShake
+  - Trigger: 13
+    TextKey: tutorial.MenuQuests
+    CaptionKey: tutorial.caption.MenuQuests
+  - Trigger: 14
+    TextKey: tutorial.QuestClaim
+    CaptionKey: tutorial.caption.QuestClaim
+  - Trigger: 15
+    TextKey: tutorial.MenuCampaign
+    CaptionKey: tutorial.caption.MenuCampaign
+  - Trigger: 16
+    TextKey: tutorial.CampaignDice
+    CaptionKey: tutorial.caption.CampaignDice
+  - Trigger: 17
+    TextKey: tutorial.CampaignPlay
+    CaptionKey: tutorial.caption.CampaignPlay
+  - Trigger: 18
+    TextKey: tutorial.MenuDice
+    CaptionKey: tutorial.caption.MenuDice
+  - Trigger: 19
+    TextKey: tutorial.DiceAdd
+    CaptionKey: tutorial.caption.DiceAdd
+  - Trigger: 20
+    TextKey: tutorial.MenuLook
+    CaptionKey: tutorial.caption.MenuLook
+  - Trigger: 21
+    TextKey: tutorial.ShopEquip
+    CaptionKey: tutorial.caption.ShopEquip
   ShakeFocusRadius: 0.45
+  GoalRepeats: 5
   Opponent: {fileID: 11400000, guid: b83c1eb63467bf44182e71cd98d6472c, type: 2}
+  TargetScore: 1500
+  InterstitialTrigger: tutorial_end
+  PlayerRolls:
+  - Faces: 050000000500000005000000020000000300000004000000
+  - Faces: 010000000200000006000000030000000400000004000000
+  - Faces: 010000000100000001000000050000000500000002000000
+  OpponentRolls:
+  - Faces: 020000000300000004000000060000000200000003000000
+  - Faces: 030000000400000006000000020000000600000004000000

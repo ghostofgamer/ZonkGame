@@ -33,6 +33,28 @@ namespace Zonk.Configs
         Tower,
         /// <summary>Игрок взял стакан в первый раз: потрясти и толкнуть.</summary>
         ManualRollShake,
+
+        // Знакомство после обучения (TutorialDirector.Onboarding), по порядку. Новые значения — только в конец.
+        /// <summary>Меню после обучения: стартовое задание выполнено — зайти в «Задания».</summary>
+        MenuQuests,
+        /// <summary>Окно заданий: забрать награду стартового задания.</summary>
+        QuestClaim,
+        /// <summary>Меню: зайти в кампанию.</summary>
+        MenuCampaign,
+        /// <summary>Кампания: новая кость — «Мои кости».</summary>
+        CampaignDice,
+        /// <summary>Кампания: следующий соперник — «Играть».</summary>
+        CampaignPlay,
+
+        // Первые шаги (FirstSteps): стрелка повторяется, пока шаг не сделан (TutorialConfig.GoalRepeats).
+        /// <summary>Меню: новая кость не в наборе — «Мои кости».</summary>
+        MenuDice,
+        /// <summary>«Мои кости»: нажать на новую кость, чтобы положить её в набор.</summary>
+        DiceAdd,
+        /// <summary>Меню: новая вещь из награды ещё не надета — в магазин примерить.</summary>
+        MenuLook,
+        /// <summary>Магазин на новой вещи: «Надеть».</summary>
+        ShopEquip,
     }
 
     [Serializable]
@@ -71,6 +93,10 @@ namespace Zonk.Configs
 
         [Tooltip("Радиус круга в середине лотка на шаге «потрясите и толкните», метры")]
         public float ShakeFocusRadius = 0.45f;
+
+        [Tooltip("Первые шаги (задания, кости, кампания, примерка): сколько раз стрелка шага появляется, пока шаг не сделан. " +
+                 "Дальше горит только значок на кнопке")]
+        public int GoalRepeats = 5;
 
         [Header("Партия обучения")]
         [Tooltip("Соперник партии обучения")]

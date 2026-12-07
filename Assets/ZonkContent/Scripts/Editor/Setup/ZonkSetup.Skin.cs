@@ -450,6 +450,9 @@ namespace Zonk.Editor.Setup
             UpgradeDiceLoadoutIcons();
             UpgradeDiceLoadoutPlain();
             UpgradeDiceLoadoutTiles();
+            UpgradeCampaignCards();
+            UpgradeResultsCompact();
+            UpgradeMenuAttention();
         }
 
         private static void SkinPrefab(string path, List<KeyValuePair<Color, Color>> map)

@@ -157,6 +157,7 @@ namespace Zonk.Editor.Setup
         {
             var payouts = new Dictionary<string, float>
             {
+                { "ai_rookie", 0.25f }, { "ai_learner", 0.4f },
                 { "ai_chaotic", 0.4f }, { "ai_novice", 0.6f }, { "ai_greedy", 0.65f },
                 { "ai_cautious", 0.7f }, { "ai_balanced", 0.9f }, { "ai_expert", 1f },
             };

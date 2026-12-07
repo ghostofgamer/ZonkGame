@@ -366,6 +366,12 @@ namespace Zonk.Progress
 
         /// <summary>Последний день, когда игрок заходил (для недельного «заходи в разные дни»).</summary>
         public int LastVisitDay = -1;
+
+        /// <summary>Стартовые задания (QuestPeriod.Starter): выдаются один раз на всю игру.</summary>
+        public List<QuestEntry> Starter = new List<QuestEntry>();
+
+        /// <summary>Стартовые задания уже выданы (второй раз не выдаются, даже когда список опустел).</summary>
+        public bool StarterGiven;
     }
 
     [Serializable]
@@ -418,5 +424,20 @@ namespace Zonk.Progress
 
         /// <summary>Партия обучения пройдена: меню открыто целиком.</summary>
         public bool Completed;
+
+        /// <summary>
+        /// Идёт знакомство после обучения (задания → кампания → «Мои кости» → «Играть»): ставится, когда обучение
+        /// пройдено в этой версии; старые сохранения его не получают.
+        /// </summary>
+        public bool Onboarding;
+
+        /// <summary>Первые шаги: ID шага на каждый показ его стрелки (число показов ограничено TutorialConfig.GoalRepeats).</summary>
+        public List<string> GoalShows = new List<string>();
+
+        /// <summary>Вещи и кости из наград, полученные после этого обновления (окно «Новая вещь!», догоняющая выдача): их ведём примерить.</summary>
+        public List<string> FreshItems = new List<string>();
+
+        /// <summary>Свежие вещи, которые игрок уже примерил (надел, положил в набор): больше не зовём.</summary>
+        public List<string> TriedItems = new List<string>();
     }
 }

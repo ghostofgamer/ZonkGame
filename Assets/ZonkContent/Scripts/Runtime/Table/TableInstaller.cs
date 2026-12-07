@@ -39,7 +39,10 @@ namespace Zonk.Table
             Container.Bind<StageDresser>().AsSingle();
             Container.Bind<OwnedContent>().AsSingle();
             Container.Bind<ShopFocus>().AsSingle();
+            Container.Bind<CampaignStamp>().AsSingle();
+            Container.Bind<NewItemNotice>().AsSingle();
             Container.BindInterfacesAndSelfTo<TutorialDirector>().AsSingle();
+            Container.Bind<FirstSteps>().AsSingle();
             Container.Bind<EnergyGate>().AsSingle();
             Container.Bind<ModeMatch>().AsSingle();
 

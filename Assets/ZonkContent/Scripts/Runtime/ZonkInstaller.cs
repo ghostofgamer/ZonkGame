@@ -64,6 +64,7 @@ namespace Zonk
             Container.Bind<IGameSettings>().To<GameSettings>().AsSingle();
             Container.Bind<HotSeatSettings>().AsSingle();
             Container.Bind<RewardGranter>().AsSingle();
+            Container.Bind<CampaignRewardCatchUp>().AsSingle();
             Container.Bind<ShopService>().AsSingle();
             Container.Bind<IGameClock>().To<SystemGameClock>().AsSingle();
             Container.Bind<IQuestService>().To<QuestService>().AsSingle();

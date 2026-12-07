@@ -21,6 +21,9 @@ namespace Zonk.Progress
         bool IsChapterUnlocked(ChapterConfig chapter);
         OpponentState GetState(ChapterConfig chapter, OpponentConfig opponent);
 
+        /// <summary>Соперник побеждён хотя бы раз (по сохранению, без читов).</summary>
+        bool IsBeaten(OpponentConfig opponent);
+
         /// <summary>Отмечает победу. true: победа первая.</summary>
         bool MarkBeaten(OpponentConfig opponent);
 
@@ -219,7 +222,7 @@ namespace Zonk.Progress
             }
         }
 
-        private bool IsBeaten(OpponentConfig opponent)
+        public bool IsBeaten(OpponentConfig opponent)
         {
             return opponent != null && Data.Beaten.Contains(opponent.Id);
         }

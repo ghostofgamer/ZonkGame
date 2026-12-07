@@ -612,6 +612,7 @@ namespace Zonk.Editor.Setup
                 Corner(tipPanel, new Vector2(0.5f, 0f), new Vector2(780f, 112f), new Vector2(0f, 126f));
                 if (window.EditorHasFocus)
                 {
+                    AddTipCaptionPlate(root, window);
                     PrefabUtility.SaveAsPrefabAsset(root, path);
                     return;
                 }
@@ -665,6 +666,7 @@ namespace Zonk.Editor.Setup
                 Corner((RectTransform)panel.Find("Ok"), new Vector2(1f, 0.5f), new Vector2(168f, 60f), new Vector2(-14f, 0f));
 
                 window.EditorSetupFocus(pointer, dimImage, caption, panel.gameObject);
+                AddTipCaptionPlate(root, window);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
                 Debug.Log("[Zonk] TutorialTipWindow: focus added");
             }
@@ -672,6 +674,34 @@ namespace Zonk.Editor.Setup
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+        }
+
+        /// <summary>
+        /// Подложка под надписью стрелки (07.12): надпись лежит поверх кнопок окна и смешивалась с их текстом.
+        /// Табличка UI_Plate цвета панели, соседняя перед надписью; размер по тексту ставит окно. Один раз, ручные правки не трогает.
+        /// </summary>
+        private static void AddTipCaptionPlate(GameObject root, TutorialTipWindow window)
+        {
+            if (window.EditorHasCaptionPlate)
+                return;
+
+            var caption = root.transform.Find("Pointer/Caption") as RectTransform;
+            if (caption == null)
+                return;
+
+            var plate = UiRect("CaptionPlate", caption.parent);
+            plate.SetSiblingIndex(caption.GetSiblingIndex());
+            plate.anchorMin = plate.anchorMax = caption.anchorMin;
+            plate.pivot = new Vector2(0.5f, 0.5f);
+            plate.sizeDelta = caption.sizeDelta;
+            var image = plate.gameObject.AddComponent<Image>();
+            image.sprite = ComicSpriteAsset("UI_Plate");
+            image.type = Image.Type.Sliced;
+            image.color = _ui != null ? _ui.Palette.Panel : new Color(0.08f, 0.07f, 0.06f, 0.88f);
+            image.raycastTarget = false;
+            plate.gameObject.SetActive(false);
+            window.EditorSetupCaptionPlate(plate);
+            Debug.Log("[Zonk] TutorialTipWindow: caption plate added");
         }
 
         /// <summary>Материал затемнения. Числа ставятся здесь один раз при создании, дальше правятся в материале.</summary>

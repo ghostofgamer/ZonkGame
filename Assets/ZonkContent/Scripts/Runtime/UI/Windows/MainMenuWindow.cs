@@ -82,6 +82,16 @@ namespace Zonk.UI.Windows
         [Tooltip("«Мои кости»: наборы костей (кнопка в колонке меню). Пусто — нет: старый префаб")]
         [SerializeField] private UiButtonView _dice;
 
+        [Header("Значки первых шагов (копии значка заданий, качаются). Пусто — нет: старый префаб")]
+        [Tooltip("На «Кампании»: пора к следующему сопернику первой главы")]
+        [SerializeField] private GameObject _campaignBadge;
+
+        [Tooltip("На «Моих костях»: новая кость не в наборе")]
+        [SerializeField] private GameObject _diceBadge;
+
+        [Tooltip("На «Магазине»: новую вещь из награды пора примерить")]
+        [SerializeField] private GameObject _shopBadge;
+
         private readonly Choice<MainMenuChoice> _choice = new Choice<MainMenuChoice>();
         private IQuestService _questService;
         private MenuAdRewards _adRewards;
@@ -107,6 +117,32 @@ namespace Zonk.UI.Windows
 
         /// <summary>Кнопка кампании: на неё показывает обучение.</summary>
         public RectTransform CampaignButton => (RectTransform)_campaign.transform;
+
+        /// <summary>Кнопка заданий (нет в старом префабе — null): на неё показывает знакомство после обучения.</summary>
+        public RectTransform QuestsButton => _quests != null && _quests.gameObject.activeInHierarchy ? (RectTransform)_quests.transform : null;
+
+        /// <summary>Кнопка «Мои кости» (нет в старом префабе — null): первые шаги ведут положить новую кость.</summary>
+        public RectTransform DiceButton => _dice != null && _dice.gameObject.activeInHierarchy ? (RectTransform)_dice.transform : null;
+
+        /// <summary>Кнопка магазина: первые шаги ведут примерить новую вещь.</summary>
+        public RectTransform ShopButton => _shop != null && _shop.gameObject.activeInHierarchy ? (RectTransform)_shop.transform : null;
+
+        /// <summary>Значки первых шагов: что сейчас ждёт игрока. Значок заданий горит сам (есть награда).</summary>
+        public void SetAttention(bool campaign, bool dice, bool shop)
+        {
+            if (TutorialOnly)
+                campaign = dice = shop = false;
+            if (_campaignBadge != null)
+                _campaignBadge.SetActive(campaign);
+            if (_diceBadge != null)
+                _diceBadge.SetActive(dice);
+            if (_shopBadge != null)
+                _shopBadge.SetActive(shop);
+        }
+
+#if UNITY_EDITOR
+        public GameObject EditorQuestsBadge => _questsBadge;
+#endif
 
 #if UNITY_EDITOR
         public void EditorSetup(TMP_Text title, UiButtonView campaign, UiButtonView hotSeat, UiButtonView shop,

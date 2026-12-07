@@ -80,7 +80,20 @@ namespace Zonk.UI
             _open.Add(window);
             if (window.PlaysOpenSound && _table != null && _table.Sound != null)
                 _table.Sound.Play(Zonk.Presentation.Sfx.WindowOpen, 1f, 0.03f);
-            await window.ShowAsync(ct);
+            try
+            {
+                await window.ShowAsync(ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // Отменили во время появления (подсказку сменила следующая): окно никто не закроет — убрать сразу,
+                // иначе оно висит поверх всего до конца игры и считается верхним (07.12, автопилот новичка).
+                _open.Remove(window);
+                if (window != null)
+                    UnityEngine.Object.Destroy(window.gameObject);
+                throw;
+            }
+
             return window;
         }
 

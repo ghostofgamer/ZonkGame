@@ -25,7 +25,7 @@ MonoBehaviour:
   IsBoss: 0
   DreadOf: {fileID: 0}
   DreadUnlockStars: 3
-  Ai: {fileID: 11400000, guid: a20163f762e02c04eacd7b1587be7922, type: 2}
+  Ai: {fileID: 11400000, guid: 8e2e15bd595379d48a27bd9eabf9d142, type: 2}
   Dice: []
   DiceSkin: {fileID: 0}
   Cup: {fileID: 11400000, guid: 8c93b1a050f1bca43a03a0d298827ec2, type: 2}
@@ -33,7 +33,7 @@ MonoBehaviour:
   HandLook: {fileID: 11400000, guid: 9c37a2e2053e93b4bba6cc0ba8ac1149, type: 2}
   HandSleeve: {fileID: 11400000, guid: 2ee4c4ab9d2bc504db9564132073288c, type: 2}
   HandWrist: {fileID: 11400000, guid: 62a99e1ae15b97845a20e0ffa44eb75f, type: 2}
-  TargetScore: 3000
+  TargetScore: 2000
   StarConditions:
   - rid: 4243792294545719588
   - rid: 4243792294545719589
@@ -44,7 +44,7 @@ MonoBehaviour:
   EnergyCost: -1
   FirstWinRewards:
   - rid: 4243792291812082113
-  - rid: 4243792294545719437
+  - rid: 8590418458527662084
   RepeatWinRewards:
   - rid: 4243792291812082114
   references:
@@ -60,10 +60,6 @@ MonoBehaviour:
       data:
         Currency: {fileID: 11400000, guid: 4c4a02ad27a191748b7714f63387dbab, type: 2}
         Amount: 10
-    - rid: 4243792294545719437
-      type: {class: ContentReward, ns: Zonk.Configs, asm: Zonk}
-      data:
-        Item: {fileID: 11400000, guid: c501262f539cdc84798bc1d47e462cb6, type: 2}
     - rid: 4243792294545719588
       type: {class: MaxTurnsStar, ns: Zonk.Configs, asm: Zonk}
       data:
@@ -72,3 +68,7 @@ MonoBehaviour:
       type: {class: BigTurnStar, ns: Zonk.Configs, asm: Zonk}
       data:
         Points: 800
+    - rid: 8590418458527662084
+      type: {class: ContentReward, ns: Zonk.Configs, asm: Zonk}
+      data:
+        Item: {fileID: 11400000, guid: b9110169b2ef1df46b1820bb5c68d698, type: 2}

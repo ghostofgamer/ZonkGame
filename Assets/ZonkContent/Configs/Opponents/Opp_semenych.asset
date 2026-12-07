@@ -34,7 +34,7 @@ MonoBehaviour:
   HandLook: {fileID: 11400000, guid: 824326a97d9d90448a6f5144f8f1ed92, type: 2}
   HandSleeve: {fileID: 11400000, guid: 71717c1f0c9f0ec41aa467ee7238e995, type: 2}
   HandWrist: {fileID: 11400000, guid: ce0f681d31f9ac14e90e931154c272f2, type: 2}
-  TargetScore: 5000
+  TargetScore: 3000
   StarConditions:
   - rid: 4243792294545719573
   - rid: 4243792294545719574
@@ -45,7 +45,7 @@ MonoBehaviour:
   EnergyCost: -1
   FirstWinRewards:
   - rid: 4243792291812082117
-  - rid: 4243792291812082118
+  - rid: 8590418458527662083
   RepeatWinRewards:
   - rid: 4243792291812082119
   references:
@@ -56,10 +56,6 @@ MonoBehaviour:
       data:
         Currency: {fileID: 11400000, guid: 4c4a02ad27a191748b7714f63387dbab, type: 2}
         Amount: 90
-    - rid: 4243792291812082118
-      type: {class: ContentReward, ns: Zonk.Configs, asm: Zonk}
-      data:
-        Item: {fileID: 11400000, guid: b947ed739d962ba4497614528b2a1bf4, type: 2}
     - rid: 4243792291812082119
       type: {class: CurrencyReward, ns: Zonk.Configs, asm: Zonk}
       data:
@@ -72,4 +68,8 @@ MonoBehaviour:
     - rid: 4243792294545719574
       type: {class: MaxTurnsStar, ns: Zonk.Configs, asm: Zonk}
       data:
-        Turns: 10
+        Turns: 8
+    - rid: 8590418458527662083
+      type: {class: ContentReward, ns: Zonk.Configs, asm: Zonk}
+      data:
+        Item: {fileID: 11400000, guid: 000cb221a14c4e54aa47462b3237ca47, type: 2}

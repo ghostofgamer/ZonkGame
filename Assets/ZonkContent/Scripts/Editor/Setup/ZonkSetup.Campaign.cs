@@ -537,5 +537,155 @@ namespace Zonk.Editor.Setup
             EditorUtility.SetDirty(config);
             Debug.Log($"[Setup] Campaign balance v4 applied ({changed} changes)");
         }
+
+        private const int CampaignBalanceV5 = 5;
+
+        /// <summary>
+        /// Глава 1 v5 (03.12, отказ VK по п. 4.1.6.4 «кривая сложности»): начало простое, цели с 1500 и только растут,
+        /// первые соперники — «растяпа» и «ученик» (забирают по 100–300, часто Зонк), Витя пускает игрока первым.
+        /// Доля побед «среднего игрока» (CampaignStartTests): 80 → 80 → 71 → 59 → 47% (было 69 → 62 и босс 48%,
+        /// цели вразнобой 4000, 3000, 4500, 5000, 6000). Откат — вернуть значения из колонки «было».
+        /// </summary>
+        private static readonly OpponentRetune[] OpponentsV5 =
+        {
+            Re("vitya", "chaotic", "rookie", 4000, 1500),
+            Re("klava", "chaotic", "rookie", 3000, 2000),
+            Re("petrovich", "novice", "learner", 4500, 2500),
+            Re("semenych", null, null, 5000, 3000),
+            Re("agafya", null, null, 6000, 4500),
+        };
+
+        private static readonly (string id, StarKind kind, int from, int to)[] StarsV5 =
+        {
+            ("opp_petrovich", StarKind.Margin, 1000, 800),
+            ("opp_semenych", StarKind.MaxTurns, 10, 8),
+            ("opp_agafya", StarKind.Margin, 1500, 1200),
+        };
+
+        /// <summary>Выплата ставки по новому профилю ИИ: прежняя (от старого профиля) → новая.</summary>
+        private static readonly (string id, float from, float to)[] StakeV5 =
+        {
+            ("vitya", 0.4f, 0.25f), ("klava", 0.4f, 0.25f), ("petrovich", 0.6f, 0.4f),
+        };
+
+        /// <summary>Перенастройка v5: один раз, после v4, только значения от генератора.</summary>
+        private static void RetuneCampaignV5(GameConfig config)
+        {
+            if (config == null || config.CampaignBalanceVersion >= CampaignBalanceV5)
+                return;
+
+            var changed = 0;
+            foreach (var re in OpponentsV5)
+            {
+                var opponent = OpponentAt(re.Id);
+                if (opponent == null)
+                    continue;
+
+                if (re.AiFrom != null && opponent.Ai == AiAt(re.AiFrom) && AiAt(re.AiTo) != null)
+                {
+                    opponent.Ai = AiAt(re.AiTo);
+                    changed += Dirty(opponent);
+                }
+
+                if (opponent.TargetScore == re.TargetFrom)
+                {
+                    opponent.TargetScore = re.TargetTo;
+                    changed += Dirty(opponent);
+                }
+            }
+
+            // Первый соперник пускает игрока первым: в короткой партии это заметная поблажка, видна до партии.
+            var first = OpponentAt("vitya");
+            if (first != null && !first.Modifiers.Any(m => m is PlayerStartsModifier))
+            {
+                first.Modifiers.Add(new PlayerStartsModifier());
+                changed += Dirty(first);
+            }
+
+            foreach (var (id, from, to) in StakeV5)
+            {
+                var opponent = OpponentAt(id);
+                if (opponent != null && Mathf.Approximately(opponent.StakePayout, from))
+                {
+                    opponent.StakePayout = to;
+                    changed += Dirty(opponent);
+                }
+            }
+
+            var byId = ContentById<OpponentConfig>();
+            foreach (var (id, kind, from, to) in StarsV5)
+            {
+                if (!byId.TryGetValue(id, out var opponent))
+                    continue;
+
+                foreach (var star in opponent.StarConditions)
+                {
+                    if (RetuneStar(star, kind, from, to))
+                    {
+                        changed += Dirty(opponent);
+                        break;
+                    }
+                }
+            }
+
+            config.CampaignBalanceVersion = CampaignBalanceV5;
+            EditorUtility.SetDirty(config);
+            Debug.Log($"[Setup] Campaign balance v5 applied ({changed} changes)");
+        }
+
+        private const int CampaignBalanceV6 = 6;
+
+        /// <summary>
+        /// Награды главы 1 v6 (решение автора 03.12: «кости раздаются слишком быстро»): кость за первого соперника (Витя,
+        /// он же обучение) и за босса Агафью, между ними — вещи, которые видно на столе. Было: Клава — кость «Серединка»,
+        /// Петрович — «Края», Семёныч — «Пятёрки» (кости остаются в магазине, подсказка «или победите …» снята).
+        /// Вещь становится наградой: цена монетами → «за игру» с подсказкой «Победите …» (один способ получения).
+        /// </summary>
+        private static readonly (string opponent, string oldDie, string item, int oldCoins, string hint)[] RewardsV6 =
+        {
+            ("klava", "middle", "skin_ruby", 1200, "hint.beat_klava"),
+            ("petrovich", "edges", "cup_barrel", 2500, "hint.beat_petrovich"),
+            ("semenych", "fives", "decor_cards", 1200, "hint.beat_semenych"),
+        };
+
+        /// <summary>Перенастройка v6: один раз; ждёт, пока все вещи созданы (на новом проекте — следующий прогон).</summary>
+        private static void RetuneCampaignV6(GameConfig config)
+        {
+            if (config == null || config.CampaignBalanceVersion >= CampaignBalanceV6 || config.CampaignBalanceVersion < CampaignBalanceV5)
+                return;
+
+            foreach (var row in RewardsV6)
+            {
+                if (OpponentAt(row.opponent) == null || ItemAt(row.item) == null || DieAt(row.oldDie) == null)
+                    return;
+            }
+
+            var changed = 0;
+            foreach (var row in RewardsV6)
+            {
+                var opponent = OpponentAt(row.opponent);
+                var die = DieAt(row.oldDie);
+                var item = ItemAt(row.item);
+
+                if (opponent.FirstWinRewards.RemoveAll(r => r is ContentReward content && content.Item == die) > 0)
+                    changed += Dirty(opponent);
+                EnsureContentReward(opponent, item);
+
+                if (die.Price.Options.RemoveAll(o => o is ProgressPriceOption p && p.HintKey == "hint.die." + row.oldDie) > 0)
+                    changed += Dirty(die);
+
+                var options = item.Price.Options;
+                if (options.Count == 1 && options[0] is CurrencyPriceOption coins && coins.Amount == row.oldCoins)
+                {
+                    options.Clear();
+                    options.Add(new ProgressPriceOption { HintKey = row.hint });
+                    changed += Dirty(item);
+                }
+            }
+
+            config.CampaignBalanceVersion = CampaignBalanceV6;
+            EditorUtility.SetDirty(config);
+            Debug.Log($"[Setup] Campaign rewards v6 applied ({changed} changes)");
+        }
     }
 }

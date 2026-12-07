@@ -68,7 +68,7 @@ namespace Zonk.Progress
         }
         private const int RerollSalt = 100;
 
-        private static readonly QuestPeriod[] Periods = { QuestPeriod.Daily, QuestPeriod.Weekly };
+        private static readonly QuestPeriod[] Periods = { QuestPeriod.Daily, QuestPeriod.Weekly, QuestPeriod.Starter };
 
         private readonly ISaveStore _saves;
         private readonly ContentDatabase _content;
@@ -266,6 +266,25 @@ namespace Zonk.Progress
                     changed = true;
                 }
 
+                // Стартовые задания — один раз на всю игру и только новичку (первая партия — партия обучения).
+                // Прошёл обучение до обновления — не выдаются: задание «сыграйте первую партию» и стрелка к нему ему ни к чему.
+                // До загрузки сохранения не решаем: иначе пустой раздел обучения выдал бы их и старому игроку.
+                if (!data.StarterGiven && _saves.IsLoaded)
+                {
+                    data.StarterGiven = true;
+                    if (!_saves.Get<TutorialSave>(SaveKeys.Tutorial).Completed)
+                    {
+                        var context = Context;
+                        foreach (var quest in Candidates(QuestPeriod.Starter))
+                        {
+                            if (quest.IsAvailable(context))
+                                data.Starter.Add(new QuestEntry { Id = quest.Id });
+                        }
+                    }
+
+                    changed = true;
+                }
+
                 if (day > data.LastVisitDay)
                 {
                     data.LastVisitDay = day;
@@ -313,14 +332,14 @@ namespace Zonk.Progress
 
         // Выданные задания периода: строятся заново, только когда поменялся список в сохранении (новый день, замена).
         // Report вызывается на каждое отложенное и забранное, поэтому без новых объектов на каждый вызов.
-        private readonly List<QuestSlot>[] _slots = { new List<QuestSlot>(), new List<QuestSlot>() };
-        private readonly List<QuestEntry>[] _slotsSource = new List<QuestEntry>[2];
-        private readonly QuestEntry[][] _slotsEntries = { new QuestEntry[0], new QuestEntry[0] };
+        private readonly List<QuestSlot>[] _slots = { new List<QuestSlot>(), new List<QuestSlot>(), new List<QuestSlot>() };
+        private readonly List<QuestEntry>[] _slotsSource = new List<QuestEntry>[3];
+        private readonly QuestEntry[][] _slotsEntries = { new QuestEntry[0], new QuestEntry[0], new QuestEntry[0] };
 
         private List<QuestSlot> Slots(QuestPeriod period)
         {
             var data = Data;
-            var entries = period == QuestPeriod.Daily ? data.Daily : data.Weekly;
+            var entries = period == QuestPeriod.Daily ? data.Daily : period == QuestPeriod.Weekly ? data.Weekly : data.Starter;
             var index = (int)period;
             if (!IsSameEntries(index, entries))
             {

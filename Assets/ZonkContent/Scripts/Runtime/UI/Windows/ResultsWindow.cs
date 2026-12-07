@@ -63,6 +63,21 @@ namespace Zonk.UI.Windows
         [Tooltip("Колонка окна: ужимается целиком, если строки не влезают (кнопки остаются в окне). Нет — без подгонки")]
         [SerializeField] private UiFitHeight _fit;
 
+        [Header("Коротко и подробно (03.12): на экране победа, счёт, звёзды и кнопки; остальное — по «Подробнее»")]
+        [Tooltip("Блок подробностей: строки игроков, награды, значки, опыт, «Дальше». Пусто — всё видно сразу (старый префаб)")]
+        [SerializeField] private GameObject _details;
+
+        [Tooltip("Кнопка «Подробнее» / «Свернуть»")]
+        [SerializeField] private UiButtonView _detailsToggle;
+
+        [Tooltip("Панель окна: в коротком виде ниже, с подробностями — выше. Пусто — высота как в префабе")]
+        [SerializeField] private RectTransform _panel;
+
+        [SerializeField] private float _compactHeight = 720f;
+        [SerializeField] private float _expandedHeight = 1000f;
+
+        private bool _detailsShown;
+
         private UiConfig _uiConfig;
         private readonly Choice<ResultsChoice> _choice = new Choice<ResultsChoice>();
 
@@ -98,6 +113,13 @@ namespace Zonk.UI.Windows
         {
             _fit = fit;
         }
+
+        public void EditorSetupDetails(GameObject details, UiButtonView detailsToggle, RectTransform panel)
+        {
+            _panel = panel;
+            _details = details;
+            _detailsToggle = detailsToggle;
+        }
 #endif
 
         [Zenject.Inject]
@@ -127,6 +149,23 @@ namespace Zonk.UI.Windows
             _menu.OnClick(() => _choice.Set(ResultsChoice.Menu));
             _again.OnClick(() => _choice.Set(ResultsChoice.Again));
             _double.OnClick(() => _choice.Set(ResultsChoice.DoubleReward));
+            if (_detailsToggle != null)
+                _detailsToggle.OnClick(() => ShowDetails(!_detailsShown));
+            if (_details != null)
+                _details.SetActive(false);
+        }
+
+        /// <summary>Подробности (строки игроков, награды, значки, опыт): свёрнуты, пока игрок не попросит.</summary>
+        private void ShowDetails(bool shown)
+        {
+            _detailsShown = shown;
+            if (_details != null)
+                _details.SetActive(shown);
+            if (_panel != null && _details != null)
+                _panel.sizeDelta = new Vector2(_panel.sizeDelta.x, shown ? _expandedHeight : _compactHeight);
+            if (_detailsToggle != null)
+                _detailsToggle.SetText(T(shown ? "results.detailsHide" : "results.details"));
+            Relayout();
         }
 
         /// <param name="notes">Дополнительные строки под счётом (звёзды за соперника и т.п.).</param>
@@ -135,6 +174,7 @@ namespace Zonk.UI.Windows
             bool canAgain, IReadOnlyList<string> notes = null, string againText = null, string menuText = null)
         {
             _title.text = title;
+            ShowDetails(false);
             _title.color = titleColor;
             _menu.SetText(string.IsNullOrEmpty(menuText) ? T("results.menu") : menuText);
             _again.SetText(string.IsNullOrEmpty(againText) ? T("results.again") : againText);

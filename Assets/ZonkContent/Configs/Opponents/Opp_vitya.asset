@@ -25,7 +25,7 @@ MonoBehaviour:
   IsBoss: 0
   DreadOf: {fileID: 0}
   DreadUnlockStars: 3
-  Ai: {fileID: 11400000, guid: a20163f762e02c04eacd7b1587be7922, type: 2}
+  Ai: {fileID: 11400000, guid: 8e2e15bd595379d48a27bd9eabf9d142, type: 2}
   Dice: []
   DiceSkin: {fileID: 0}
   Cup: {fileID: 11400000, guid: 0bc00f12f86175b489e89bf5b4a7f06f, type: 2}
@@ -33,12 +33,13 @@ MonoBehaviour:
   HandLook: {fileID: 11400000, guid: 104fca6bfb243f64caee58b56c6ba72e, type: 2}
   HandSleeve: {fileID: 11400000, guid: 71717c1f0c9f0ec41aa467ee7238e995, type: 2}
   HandWrist: {fileID: 11400000, guid: 4ec9d2a755251964f9c69155ab01bacf, type: 2}
-  TargetScore: 4000
+  TargetScore: 1500
   StarConditions:
   - rid: 4243792294545719586
   - rid: 4243792294545719587
-  StakePayout: 0.4
-  Modifiers: []
+  StakePayout: 0.25
+  Modifiers:
+  - rid: 8590418457627721732
   Reactions: {fileID: 11400000, guid: 096e3e429b23d4c498ffca9732e7ea3b, type: 2}
   RollStyle: {fileID: 11400000, guid: 2736ec281ac3e7043b5c078b344b93f5, type: 2}
   EnergyCost: -1
@@ -72,3 +73,6 @@ MonoBehaviour:
       type: {class: MaxZonksStar, ns: Zonk.Configs, asm: Zonk}
       data:
         Zonks: 3
+    - rid: 8590418457627721732
+      type: {class: PlayerStartsModifier, ns: Zonk.Core.Modifiers, asm: Zonk.Core}
+      data: 

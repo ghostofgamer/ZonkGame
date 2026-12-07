@@ -72,12 +72,19 @@ namespace Zonk.Table
         private readonly UiKit _kit;
         private readonly MatchPresenter _presenter;
         private readonly MatchAftermath _aftermath;
+        private readonly IQuestService _quests;
+        private readonly CampaignRewardCatchUp _catchUp;
+        private readonly FirstSteps _steps;
         private bool _first = true;
 
         public MenuState(IUiService ui, TableView table, StageDresser dresser, IPlatformService platform, LoadingScreenHolder loading,
             ShopFocus focus, ShopService shop, TutorialDirector tutorial, IPlayerLevel level, UiKit kit, MatchPresenter presenter,
-            MatchAftermath aftermath)
+            MatchAftermath aftermath, [Zenject.InjectOptional] IQuestService quests = null,
+            [Zenject.InjectOptional] CampaignRewardCatchUp catchUp = null, [Zenject.InjectOptional] FirstSteps steps = null)
         {
+            _steps = steps;
+            _quests = quests;
+            _catchUp = catchUp;
             _aftermath = aftermath;
             _presenter = presenter;
             _level = level;
@@ -92,17 +99,67 @@ namespace Zonk.Table
             _loading = loading;
         }
 
+        /// <summary>
+        /// Первые шаги в меню: значки на кнопках того, что ждёт игрока, и стрелка на текущий шаг
+        /// (задания → «Мои кости» → кампания → магазин примерить награду). Стрелка шага повторяется, пока он не сделан
+        /// (не больше GoalRepeats раз), значок горит, пока шаг не сделан.
+        /// </summary>
+        private void PointFirstSteps(MainMenuWindow menu)
+        {
+            if (_steps == null)
+                return;
+
+            var step = _steps.Current;
+            menu.SetAttention(_steps.NeedsCampaign, _steps.FreshDie != null, _steps.FreshLook != null);
+            switch (step)
+            {
+                case FirstStep.Quests:
+                    _tutorial.ShowGoal(TutorialTrigger.MenuQuests, menu.QuestsButton);
+                    break;
+                case FirstStep.Dice:
+                    // Нет кнопки «Мои кости» (старый префаб) — кость кладут из кампании («Изменить»).
+                    if (!_tutorial.ShowGoal(TutorialTrigger.MenuDice, menu.DiceButton))
+                        _tutorial.ShowGoal(TutorialTrigger.MenuCampaign, menu.CampaignButton);
+                    break;
+                case FirstStep.Campaign:
+                    _tutorial.ShowGoal(TutorialTrigger.MenuCampaign, menu.CampaignButton);
+                    break;
+                case FirstStep.TryOn:
+                    _tutorial.ShowGoal(TutorialTrigger.MenuLook, menu.ShopButton);
+                    break;
+            }
+        }
+
         /// <summary>Вещи пройденных уровней, добавленные обновлением: выдать и сказать, что пришло.</summary>
         private void ShowMissedLevelItems(CancellationToken ct)
         {
             var granted = _level.GrantMissedItems();
-            if (granted.Count == 0)
-                return;
-
+            // Вещи побеждённых до обновления соперников: отдельной надписью, у них другой повод.
+            var campaign = _catchUp != null ? _catchUp.GrantMissedItems() : null;
+            // Выданное обновлением за побеждённых раньше соперников тоже ведём примерить (первые шаги).
+            _steps?.MarkFresh(campaign);
+            var campaignText = campaign != null && campaign.Count > 0
+                ? _kit.T("campaign.catchUp") + "\n" + RewardNames.Granted(campaign, _kit.T)
+                : null;
             // Вещи за пропущенные уровни; монеты среди наград звучат ещё и у кошелька меню.
+            var levelText = granted.Count > 0 ? _kit.T("level.catchUp") + "\n" + RewardNames.Granted(granted, _kit.T) : null;
+            if (campaignText != null || levelText != null)
+                ShowCatchUpToastsAsync(campaignText, levelText, ct).Forget();
+        }
+
+        /// <summary>Две надписи о выданных вещах по очереди, а не одна поверх другой.</summary>
+        private async UniTask ShowCatchUpToastsAsync(string campaignText, string levelText, CancellationToken ct)
+        {
+            if (campaignText != null)
+            {
+                _table.Sound.Play(Sfx.ItemUnlocked, 1f, 0f);
+                await Toast.ShowAsync(_kit, _table.UiRoot, campaignText, UiColors.Gold, 2.5f, ct);
+            }
+
+            if (levelText == null || ct.IsCancellationRequested)
+                return;
             _table.Sound.Play(Sfx.ItemUnlocked, 1f, 0f);
-            Toast.ShowAsync(_kit, _table.UiRoot, _kit.T("level.catchUp") + "\n" + RewardNames.Granted(granted, _kit.T), UiColors.Gold, 2f, ct)
-                .Forget();
+            await Toast.ShowAsync(_kit, _table.UiRoot, levelText, UiColors.Gold, 2f, ct);
         }
 
         public string Id => TableStateIds.Menu;
@@ -146,16 +203,22 @@ namespace Zonk.Table
             var tutorialOnly = _tutorial.NeedsFirstMatch;
             var menu = await _ui.OpenAsync<MainMenuWindow>(ct, w => w.TutorialOnly = tutorialOnly);
             await loading;
+            // Догоняющая выдача — до первых шагов: выданные вещи сразу попадают в «примерить».
+            ShowMissedLevelItems(ct);
             if (tutorialOnly)
                 _tutorial.ShowPointing(TutorialTrigger.MainMenu, menu.CampaignButton);
-            ShowMissedLevelItems(ct);
+            else
+                PointFirstSteps(menu);
 
             MainMenuChoice choice;
             try
             {
                 choice = await menu.WaitChoiceAsync(ct);
                 // Щелчок кнопки звучит сам (UiPress).
-                _focus.Item = choice == MainMenuChoice.Offer ? menu.Offer : null;
+                _focus.Item = choice == MainMenuChoice.Offer ? menu.Offer
+                    // Магазин, пока новая вещь из награды не примерена: открыть сразу на ней.
+                    : choice == MainMenuChoice.Shop && _steps != null ? _steps.FreshLook
+                    : null;
             }
             finally
             {
@@ -190,11 +253,16 @@ namespace Zonk.Table
     {
         private readonly IUiService _ui;
         private readonly ShopFocus _focus;
+        private readonly FirstSteps _steps;
+        private readonly TutorialDirector _tutorial;
 
-        public ShopState(IUiService ui, ShopFocus focus)
+        public ShopState(IUiService ui, ShopFocus focus, [Zenject.InjectOptional] FirstSteps steps = null,
+            [Zenject.InjectOptional] TutorialDirector tutorial = null)
         {
             _ui = ui;
             _focus = focus;
+            _steps = steps;
+            _tutorial = tutorial;
         }
 
         public string Id => TableStateIds.Shop;
@@ -206,14 +274,33 @@ namespace Zonk.Table
             var window = await _ui.OpenAsync<ShopWindow>(ct);
             try
             {
-                await window.RunAsync(ct, focus);
+                // Вкладка и вещь выбираются сразу при запуске, стрелка — уже на готовую кнопку «Надеть».
+                var run = window.RunAsync(ct, focus);
+                PointTryOn(window, focus as CosmeticItemConfig);
+                await run;
             }
             finally
             {
+                _tutorial?.Hide();
                 await _ui.CloseAsync(window, CancellationToken.None);
             }
 
             return TableStateIds.Menu;
+        }
+
+        /// <summary>
+        /// Первые шаги: магазин открыт на новой вещи из награды (из меню или из окна «Новая вещь!») — стрелка на «Надеть».
+        /// Вещь показана — шаг сделан: к ней больше не зовём, даже если игрок решил её не надевать.
+        /// </summary>
+        private void PointTryOn(ShopWindow window, CosmeticItemConfig item)
+        {
+            // Вещь без своей вкладки магазин не выбирает — стрелка ушла бы на чужую кнопку.
+            if (_steps == null || _tutorial == null || item == null || window.Current != item || _steps.IsWorn(item))
+                return;
+
+            _steps.MarkTried(item);
+            if (_tutorial.ShowGoal(TutorialTrigger.ShopEquip, window.EquipButton))
+                window.Equipped += _ => _tutorial.Hide();
         }
     }
 
@@ -321,13 +408,38 @@ namespace Zonk.Table
     }
 
     /// <summary>Задания дня и недели поверх стола.</summary>
-    public sealed class QuestsState : ModalWindowState<QuestsWindow>
+    /// <summary>Задания поверх стола. Знакомство после обучения: стрелка на «Забрать» у стартового задания.</summary>
+    public sealed class QuestsState : ITableState
     {
-        public QuestsState(IUiService ui) : base(ui)
+        private readonly IUiService _ui;
+        private readonly TutorialDirector _tutorial;
+
+        public QuestsState(IUiService ui, TutorialDirector tutorial)
         {
+            _ui = ui;
+            _tutorial = tutorial;
         }
 
-        public override string Id => TableStateIds.Quests;
+        public string Id => TableStateIds.Quests;
+
+        public async UniTask<string> RunAsync(CancellationToken ct)
+        {
+            var window = await _ui.OpenAsync<QuestsWindow>(ct);
+            try
+            {
+                // Первые шаги: стартовое задание выполнено — стрелка на его «Забрать», пока награда не забрана.
+                if (window.StarterClaim != null && _tutorial.ShowGoal(TutorialTrigger.QuestClaim, window.StarterClaim))
+                    window.Claimed += _tutorial.Hide;
+                await window.WaitCloseRequestAsync(ct);
+            }
+            finally
+            {
+                _tutorial.Hide();
+                await _ui.CloseAsync(window, CancellationToken.None);
+            }
+
+            return TableStateIds.Menu;
+        }
     }
 
     /// <summary>Рекорды (таблицы лидеров) поверх стола.</summary>

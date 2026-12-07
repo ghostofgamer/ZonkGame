@@ -24,6 +24,9 @@ namespace Zonk.UI.Windows
         [Tooltip("Префаб строки соперника (Prefabs/UI/Parts/OpponentRow). Пусто — старый шаблон-кнопка _opponentTemplate")]
         [SerializeField] private OpponentRowView _opponentRowPrefab;
 
+        [Tooltip("Префаб карточки соперника (Parts/OpponentCard): сетка карточек вместо строк. Пусто — строки (_opponentRowPrefab)")]
+        [SerializeField] private OpponentCardView _opponentCardPrefab;
+
         [Tooltip("Куда ставятся условия звёзд выбранного соперника и префаб строки условия (Parts/StarConditionRow)")]
         [SerializeField] private RectTransform _conditionsList;
         [SerializeField] private StarConditionRowView _conditionRowPrefab;
@@ -54,6 +57,7 @@ namespace Zonk.UI.Windows
         private int _chapterIndex;
         private OpponentConfig _selected;
         private readonly List<KeyValuePair<OpponentConfig, OpponentRowView>> _rows = new List<KeyValuePair<OpponentConfig, OpponentRowView>>();
+        private readonly List<KeyValuePair<OpponentConfig, OpponentCardView>> _cards = new List<KeyValuePair<OpponentConfig, OpponentCardView>>();
         private IDieMastery _mastery;
         private IWallet _wallet;
         private IInventory _inventory;
@@ -77,10 +81,41 @@ namespace Zonk.UI.Windows
 
         public ChapterConfig Chapter { get; private set; }
 
+        /// <summary>Кнопка «Изменить» кости (нет в старом префабе — null): цель стрелки знакомства после обучения.</summary>
+        public RectTransform EditDiceButton => _editDice != null && _editDice.gameObject.activeInHierarchy ? (RectTransform)_editDice.transform : null;
+
+        /// <summary>Кнопка «Играть»: цель стрелки знакомства после обучения.</summary>
+        public RectTransform PlayButton => (RectTransform)_play.transform;
+
+        /// <summary>Соперник, которому штамп ещё «шлёпнут» (PlayStampAsync): карточка строится без штампа. Задаётся до Setup.</summary>
+        public OpponentConfig StampPending { get; set; }
+
+        /// <summary>Штамп «пройден» на карточке только что побеждённого соперника. false — карточки нет (другая глава, старый префаб).</summary>
+        public async UniTask<bool> PlayStampAsync(OpponentConfig opponent, CancellationToken ct)
+        {
+            // Карточка уже построена без штампа; при смене главы и обратно штамп просто стоит.
+            StampPending = null;
+            for (var i = 0; i < _cards.Count; i++)
+            {
+                if (_cards[i].Key == opponent)
+                {
+                    await _cards[i].Value.PlayStampAsync(0.35f, ct);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>Игрок нажал «Изменить» кости: окно закрывается без соперника, кампания откроет «Мои кости» и вернётся.</summary>
         public bool EditDiceRequested { get; private set; }
 
 #if UNITY_EDITOR
+        public void EditorSetupCards(OpponentCardView cardPrefab)
+        {
+            _opponentCardPrefab = cardPrefab;
+        }
+
         public void EditorSetupVenue(UiButtonView venue)
         {
             _venue = venue;
@@ -368,6 +403,7 @@ namespace Zonk.UI.Windows
             }
 
             _rows.Clear();
+            _cards.Clear();
             OpponentConfig firstAvailable = null;
             foreach (var opponent in Chapter.Opponents)
             {
@@ -384,6 +420,13 @@ namespace Zonk.UI.Windows
                     firstAvailable = opponent;
 
                 var interactable = state != OpponentState.Locked;
+                if (_opponentCardPrefab != null)
+                {
+                    AddCard(opponent, opponent.IsBoss ? T("campaign.card.boss") : null, state, opponent.IsBoss ? Palette.CardBoss : Palette.CardOpponent,
+                        interactable, () => Select(captured));
+                    continue;
+                }
+
                 if (_opponentRowPrefab != null)
                 {
                     var rowStatus = (opponent.IsBoss ? T("campaign.boss") : string.Empty) +
@@ -413,6 +456,12 @@ namespace Zonk.UI.Windows
                     : new Color(0.25f, 0.12f, 0.12f, 1f);
                 var rowStatus = T("campaign.dread") + (state == OpponentState.Locked ? " " + T("campaign.state.locked") : string.Empty);
 
+                if (_opponentCardPrefab != null)
+                {
+                    AddCard(dread, T("campaign.card.dread"), state, Palette.CardDread, true, () => Select(captured));
+                    continue;
+                }
+
                 if (_opponentRowPrefab != null)
                 {
                     AddRow(dread, rowStatus, rowColor, true, () => Select(captured));
@@ -424,6 +473,25 @@ namespace Zonk.UI.Windows
             }
 
             Select(firstAvailable);
+        }
+
+        private UiPalette Palette => _config != null && _config.Ui != null ? _config.Ui.Palette : DefaultPalette;
+        private static readonly UiPalette DefaultPalette = new UiPalette();
+
+        /// <summary>
+        /// Карточка из префаба: обычные соперники — один цвет, босс — красный, грозный — тёмно-красный, закрытый — серый
+        /// с замком; побеждённый — зелёный штамп с галочкой. Цвета — UiConfig.Palette (Card*).
+        /// </summary>
+        private void AddCard(OpponentConfig opponent, string tag, OpponentState state, Color color, bool interactable,
+            UnityEngine.Events.UnityAction onClick)
+        {
+            var locked = state == OpponentState.Locked;
+            var card = Instantiate(_opponentCardPrefab, _opponentList);
+            card.gameObject.SetActive(true);
+            card.Setup(T(opponent.NameKey), tag, opponent.Portrait, _progress.GetStarMask(opponent), StarsText.MaxStars(opponent),
+                _config.Ui, locked ? Palette.CardLocked : color, locked ? Palette.CardLocked : Palette.CardRing,
+                state == OpponentState.Beaten && opponent != StampPending, locked, interactable, onClick);
+            _cards.Add(new KeyValuePair<OpponentConfig, OpponentCardView>(opponent, card));
         }
 
         /// <summary>Строка из префаба: вид (звёзды картинками, портрет, шрифты) настраивается в Parts/OpponentRow.</summary>
@@ -477,6 +545,8 @@ namespace Zonk.UI.Windows
         private void Select(OpponentConfig opponent)
         {
             _selected = opponent;
+            for (var i = 0; i < _cards.Count; i++)
+                _cards[i].Value.SetSelected(_cards[i].Key == opponent);
             for (var i = 0; i < _rows.Count; i++)
                 _rows[i].Value.SetSelected(_rows[i].Key == opponent);
 

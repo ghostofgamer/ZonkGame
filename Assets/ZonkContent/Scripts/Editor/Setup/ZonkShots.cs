@@ -40,8 +40,10 @@ namespace Zonk.Editor.Setup
         private const string LangKey = "ZonkShots.Lang";
         private const string NoPurchasesKey = "ZonkShots.NoPurchases";
         private const string RollsKey = "ZonkShots.Rolls";
+        private const string QuickWinKey = "ZonkShots.QuickWin";
         private const string OutKey = "ZonkShots.Out";
         private const string UnlockPrevKey = "ZonkShots.UnlockPrev";
+        private const string SaveFileKey = "ZonkShots.SaveFile";
         private static bool _languageSet;
 
         /// <summary>Папка снимков прогона (-shotOut r1 → Test/shots/r1): прогоны не затирают друг друга.</summary>
@@ -148,6 +150,8 @@ namespace Zonk.Editor.Setup
             SessionState.SetString(OutKey, string.Empty);
             SessionState.SetBool(NoPurchasesKey, false);
             SessionState.SetBool(RollsKey, false);
+            SessionState.SetBool(QuickWinKey, false);
+            SessionState.SetString(SaveFileKey, string.Empty);
             var args = Environment.GetCommandLineArgs();
             for (var i = 0; i < args.Length - 1; i++)
             {
@@ -155,10 +159,16 @@ namespace Zonk.Editor.Setup
                     SessionState.SetString(OutKey, args[i + 1]);
                 if (args[i] == "-shotNoPurchases")
                     SessionState.SetBool(NoPurchasesKey, true);
+                // Партия кампании кончается победой после нескольких снимков: проверка окон после партии без 10 минут игры.
+                if (args[i] == "-shotQuickWin")
+                    SessionState.SetBool(QuickWinKey, true);
                 if (args[i] == "-shotRolls")
                     SessionState.SetBool(RollsKey, true);
                 if (args[i] == "-shotLang")
                     SessionState.SetString(LangKey, args[i + 1]);
+                // Сохранение на время прогона: fresh — чистое (новичок), путь к файлу JSON — своё (например, «до обновления»).
+                if (args[i] == "-shotSave")
+                    SessionState.SetString(SaveFileKey, args[i + 1]);
                 if (args[i] == "-shotPlan")
                     SessionState.SetString(PlanKey, args[i + 1]);
                 if (args[i] != "-shotSize")
@@ -186,6 +196,20 @@ namespace Zonk.Editor.Setup
             // Копия сохранения: вернётся после снимков.
             if (!File.Exists(BackupFile))
                 File.WriteAllText(BackupFile, PlayerPrefs.HasKey(SaveKey) ? PlayerPrefs.GetString(SaveKey) : "\u0000none");
+
+            // Своё сохранение на время прогона (-shotSave): копия выше вернёт прежнее.
+            var saveFile = SessionState.GetString(SaveFileKey, string.Empty);
+            if (saveFile == "fresh")
+                PlayerPrefs.DeleteKey(SaveKey);
+            else if (!string.IsNullOrEmpty(saveFile))
+                PlayerPrefs.SetString(SaveKey, File.ReadAllText(saveFile));
+            if (!string.IsNullOrEmpty(saveFile))
+            {
+                PlayerPrefs.Save();
+                Debug.Log("[Shots] save: " + saveFile);
+                if (EditorPrefs.GetBool(Zonk.Table.TutorialDirector.ReplayEditorKey, false))
+                    Debug.LogWarning("[Shots] Replay Tutorial включён: обучение пойдёт не по сохранению");
+            }
 
             SessionState.SetBool(ActiveKey, true);
             SessionState.SetBool(ExitKey, exitAfter);
@@ -228,6 +252,12 @@ namespace Zonk.Editor.Setup
                 _emblemUntil = 0f;
                 _emblemShots = 0;
                 _modeShots = 0;
+                _newbieShots = 0;
+                _newbieMenus = 0;
+                _newbieCampaignPlayed = false;
+                _lastArrow = null;
+                _sameArrowClicks = 0;
+                _quickWinRequested = false;
                 EditorApplication.update += Tick;
                 Debug.Log("[Shots] started");
             }
@@ -318,6 +348,8 @@ namespace Zonk.Editor.Setup
             SetLanguageOnce();
 
             var age = now - _stepSince;
+            if (NewbiePlan && NewbieTick(top, now, age))
+                return;
             if (ModesPlan && ModeTick(top, now, age))
                 return;
 
@@ -380,6 +412,8 @@ namespace Zonk.Editor.Setup
                         }
                         else
                         {
+                            // Второй заход — после партии: штамп побеждённого на карточке.
+                            Shot("83_campaign_after");
                             Click(top, "_back");
                         }
                     }
@@ -400,9 +434,15 @@ namespace Zonk.Editor.Setup
                     else if (_resultsStage == 1 && age > 4.5f)
                     {
                         Shot("81_results_b");
-                        Click(top, "_menu");
+                        // Подробности итогов (строки, значки, опыт) — отдельным снимком.
+                        Click(top, "_detailsToggle");
                         _resultsStage = 2;
-
+                    }
+                    else if (_resultsStage == 2 && age > 6f)
+                    {
+                        Shot("82_results_details");
+                        Click(top, "_menu");
+                        _resultsStage = 3;
                     }
                     break;
                 default:
@@ -527,6 +567,207 @@ namespace Zonk.Editor.Setup
             }
         }
 
+        private static bool NewbiePlan => SessionState.GetString(PlanKey, "tour") == "newbie";
+
+        private static int _newbieShots;
+        private static int _newbieMenus;
+        private static bool _newbieCampaignPlayed;
+        private static RectTransform _lastArrow;
+        private static int _sameArrowClicks;
+
+        /// <summary>
+        /// План «новичок» (-shotPlan newbie, вместе с -shotSave fresh или файлом старого сохранения): игрок идёт по стрелкам.
+        /// Стрелка на кнопке — нажать её, подсказка без стрелки — «Понятно». Без стрелки: в меню — кнопка шага FirstSteps
+        /// (значок на кнопке), кампания — первый раз «Играть», окно «Новая вещь!» — «Посмотреть», прочее — «Назад».
+        /// Шагов не осталось — конец. Кадры по порядку: n001_…; в журнале — [Newbie] с каждым решением.
+        /// </summary>
+        private static bool NewbieTick(UiWindow top, float now, float age)
+        {
+            if (top is MatchHudWindow)
+            {
+                if (age < 0.05f)
+                {
+                    _matchShots = 0;
+                    _quickWinRequested = false;
+                }
+
+                return false;
+            }
+
+            if (top is ResultsWindow)
+            {
+                if (_resultsStage == 0 && age > 2f)
+                {
+                    NewbieShot("results");
+                    _resultsStage = 1;
+                }
+                else if (_resultsStage == 1 && age > 3.5f)
+                {
+                    _resultsStage = 2;
+                    Click(top, "_menu");
+                }
+
+                return true;
+            }
+
+            if (top is TutorialTipWindow tip)
+            {
+                if (!_menuHandled && age > 1.5f)
+                {
+                    _menuHandled = true;
+                    var info = FindField(typeof(TutorialTipWindow), "_targetRect");
+                    var target = info != null ? info.GetValue(tip) as RectTransform : null;
+                    var under = UnderTop();
+                    NewbieShot("tip_" + (under != null ? under.GetType().Name : "none"));
+                    if (target != null && target.gameObject.activeInHierarchy && FollowArrow(target))
+                        return true;
+
+                    Debug.Log("[Newbie] подсказка без стрелки → «Понятно»");
+                    Click(tip, "_ok");
+                }
+                else if (_menuHandled && age > 6f)
+                {
+                    // Стрелка нажата, а подсказка висит: закрыть, чтобы не встать.
+                    _stepSince = now;
+                    _menuHandled = false;
+                    Click(tip, "_ok");
+                }
+
+                return true;
+            }
+
+            // Окно только открылось: подождать, не появится ли над ним стрелка.
+            if (age < 3f || _menuHandled)
+            {
+                if (_menuHandled && age > 8f)
+                {
+                    _menuHandled = false;
+                    _stepSince = now;
+                }
+
+                return true;
+            }
+
+            _menuHandled = true;
+            NewbieShot(top.GetType().Name);
+            switch (top)
+            {
+                case MainMenuWindow _:
+                    if (++_newbieMenus > 14)
+                    {
+                        Debug.LogWarning("[Newbie] слишком много заходов в меню — конец");
+                        _finishAt = now + 0.5f;
+                        return true;
+                    }
+
+                    var step = CurrentStep();
+                    Debug.Log("[Newbie] меню без стрелки, шаг: " + step);
+                    switch (step)
+                    {
+                        case Zonk.Table.FirstStep.Quests: Click(top, "_quests"); break;
+                        case Zonk.Table.FirstStep.Dice: Click(top, "_dice"); break;
+                        case Zonk.Table.FirstStep.Campaign: Click(top, "_campaign"); break;
+                        case Zonk.Table.FirstStep.TryOn: Click(top, "_shop"); break;
+                        default:
+                            // Все шаги сделаны (или обучение не пройдено и стрелки нет — это ошибка, видно в журнале).
+                            _finishAt = now + 1f;
+                            break;
+                    }
+
+                    return true;
+                case CampaignWindow _:
+                    if (!_newbieCampaignPlayed)
+                    {
+                        Debug.LogWarning("[Newbie] кампания без стрелки → «Играть»");
+                        _newbieCampaignPlayed = true;
+                        Click(top, "_play");
+                    }
+                    else
+                    {
+                        Click(top, "_back");
+                    }
+
+                    return true;
+                case ChallengeWindow _:
+                    Debug.Log("[Newbie] окно выбора → основная кнопка");
+                    Click(top, "_primary");
+                    return true;
+                default:
+                    Debug.Log("[Newbie] " + top.GetType().Name + " без стрелки → «Назад»");
+                    PressBack(top);
+                    return true;
+            }
+        }
+
+        /// <summary>Нажать кнопку под стрелкой. Та же стрелка в третий раз — не нажимать (кнопка не ведёт дальше).</summary>
+        private static bool FollowArrow(RectTransform target)
+        {
+            if (target == _lastArrow && ++_sameArrowClicks > 2)
+            {
+                Debug.LogWarning("[Newbie] стрелка на " + target.name + " не ведёт дальше");
+                return false;
+            }
+
+            if (target != _lastArrow)
+            {
+                _lastArrow = target;
+                _sameArrowClicks = 1;
+            }
+
+            var button = target.GetComponentInChildren<Button>(true) ?? target.GetComponentInParent<Button>();
+            if (button == null)
+            {
+                Debug.LogWarning("[Newbie] под стрелкой нет кнопки: " + target.name);
+                return false;
+            }
+
+            if (!button.interactable)
+                Debug.LogWarning("[Newbie] кнопка под стрелкой выключена: " + target.name);
+            Debug.Log("[Newbie] стрелка → " + PathOf(target));
+            button.onClick.Invoke();
+            return true;
+        }
+
+        private static string PathOf(Transform t)
+        {
+            var path = t.name;
+            for (var p = t.parent; p != null && path.Length < 120; p = p.parent)
+                path = p.name + "/" + path;
+            return path;
+        }
+
+        private static void NewbieShot(string name)
+        {
+            Shot("n" + (++_newbieShots).ToString("000") + "_" + name);
+        }
+
+        /// <summary>Окно под верхним (под подсказкой обучения).</summary>
+        private static UiWindow UnderTop()
+        {
+            var context = UnityEngine.Object.FindAnyObjectByType<SceneContext>();
+            var ui = context != null && context.Container != null ? context.Container.TryResolve<IUiService>() as UiService : null;
+            if (ui == null)
+                return null;
+
+            var info = FindField(typeof(UiService), "_open");
+            var open = info != null ? info.GetValue(ui) as System.Collections.IList : null;
+            return open != null && open.Count > 1 ? open[open.Count - 2] as UiWindow : null;
+        }
+
+        private static Zonk.Table.FirstStep CurrentStep()
+        {
+            var context = UnityEngine.Object.FindAnyObjectByType<SceneContext>();
+            var steps = context != null && context.Container != null ? context.Container.TryResolve<Zonk.Table.FirstSteps>() : null;
+            return steps != null ? steps.Current : Zonk.Table.FirstStep.None;
+        }
+
+        private static bool Guided()
+        {
+            var context = UnityEngine.Object.FindAnyObjectByType<SceneContext>();
+            var tutorial = context != null && context.Container != null ? context.Container.TryResolve<Zonk.Table.TutorialDirector>() : null;
+            return tutorial != null && tutorial.Guided;
+        }
+
         /// <summary>Первая доступная кнопка-вариант окна выбора (находка, путь, покупка).</summary>
         private static void ClickFirstOption(PerkChoiceWindow window)
         {
@@ -544,6 +785,8 @@ namespace Zonk.Editor.Setup
                 }
             }
         }
+
+        private static bool _quickWinRequested;
 
         private static void MatchTick(MatchHudWindow hud, float now)
         {
@@ -564,6 +807,14 @@ namespace Zonk.Editor.Setup
                 Shot("20_burst_" + _matchShots.ToString("00"));
                 _nextMatchShot = now + MatchEvery;
                 return;
+            }
+
+            // Новичок: партию обучения доигрывает сам автопилот (шаги с целью), кампанию — быстрая победа.
+            var quickAfter = NewbiePlan && Guided() ? 90 : 6;
+            if (SessionState.GetBool(QuickWinKey, false) && _matchShots >= quickAfter && !_quickWinRequested)
+            {
+                _quickWinRequested = true;
+                Zonk.Progress.DebugCheats.RequestMatchResult(true);
             }
 
             if (now < _nextMatchShot || _matchShots >= MatchShotsMax)

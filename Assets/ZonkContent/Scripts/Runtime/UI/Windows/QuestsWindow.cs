@@ -100,34 +100,59 @@ namespace Zonk.UI.Windows
                     Destroy(child.gameObject);
             }
 
+            // Стартовое задание — сверху вкладки дня, пока награда не забрана; кнопка «Забрать» — цель обучения (StarterClaim).
+            StarterClaim = null;
+            if (period == QuestPeriod.Daily)
+            {
+                var starter = _quests.Get(QuestPeriod.Starter);
+                for (var i = 0; i < starter.Count; i++)
+                {
+                    if (starter[i].IsClaimed)
+                        continue;
+                    var row = AddRow(starter[i]);
+                    if (StarterClaim == null && starter[i].CanClaim)
+                        StarterClaim = (RectTransform)row.Claim.transform;
+                }
+            }
+
             var slots = _quests.Get(period);
             foreach (var slot in slots)
+                AddRow(slot);
+        }
+
+        /// <summary>Игрок забрал награду задания (обучение убирает стрелку).</summary>
+        public event Action Claimed;
+
+        /// <summary>Кнопка «Забрать» стартового задания (выполненного), если оно на экране: цель стрелки обучения.</summary>
+        public RectTransform StarterClaim { get; private set; }
+
+        private QuestRowView AddRow(QuestSlot slot)
+        {
+            var row = _rowTemplate.Spawn(_list);
+            var target = slot.Target;
+            row.Show(slot.Quest.Describe(T), slot.Progress, target,
+                T("quests.reward", RewardNames.List(slot.Quest.Rewards, T)), slot.IsDone);
+
+            var captured = slot;
+            row.Claim.SetText(T(slot.IsClaimed ? "quests.claimed" : "quests.claim"));
+            row.Claim.SetColor(slot.CanClaim ? UiColors.ButtonAccent : UiColors.ButtonMuted);
+            row.Claim.Interactable = slot.CanClaim;
+            row.Claim.OnClick(() => Claim(captured));
+
+            // Задание «посмотреть рекламу»: пока не выполнено, кнопка сама показывает рекламу.
+            if (!slot.IsDone && slot.Quest.Goal != null && slot.Quest.Goal.OffersAdButton)
             {
-                var row = _rowTemplate.Spawn(_list);
-                var target = slot.Target;
-                row.Show(slot.Quest.Describe(T), slot.Progress, target,
-                    T("quests.reward", RewardNames.List(slot.Quest.Rewards, T)), slot.IsDone);
-
-                var captured = slot;
-                row.Claim.SetText(T(slot.IsClaimed ? "quests.claimed" : "quests.claim"));
-                row.Claim.SetColor(slot.CanClaim ? UiColors.ButtonAccent : UiColors.ButtonMuted);
-                row.Claim.Interactable = slot.CanClaim;
-                row.Claim.OnClick(() => Claim(captured));
-
-                // Задание «посмотреть рекламу»: пока не выполнено, кнопка сама показывает рекламу.
-                if (!slot.IsDone && slot.Quest.Goal != null && slot.Quest.Goal.OffersAdButton)
-                {
-                    row.Claim.SetText(T("quests.watchAd"));
-                    row.Claim.SetColor(UiColors.Button);
-                    row.Claim.Interactable = _rewards.CanOffer;
-                    row.Claim.OnClick(() => WatchAdAsync().Forget());
-                }
-
-                var canReroll = _quests.CanReroll(slot) && _rewards.CanOffer;
-                row.Reroll.SetVisible(canReroll);
-                row.Reroll.SetText(T("quests.reroll"));
-                row.Reroll.OnClick(() => RerollAsync(captured).Forget());
+                row.Claim.SetText(T("quests.watchAd"));
+                row.Claim.SetColor(UiColors.Button);
+                row.Claim.Interactable = _rewards.CanOffer;
+                row.Claim.OnClick(() => WatchAdAsync().Forget());
             }
+
+            var canReroll = _quests.CanReroll(slot) && _rewards.CanOffer;
+            row.Reroll.SetVisible(canReroll);
+            row.Reroll.SetText(T("quests.reroll"));
+            row.Reroll.OnClick(() => RerollAsync(captured).Forget());
+            return row;
         }
 
         private void Claim(QuestSlot slot)
@@ -136,6 +161,7 @@ namespace Zonk.UI.Windows
                 return;
 
             var granted = _quests.Claim(slot);
+            Claimed?.Invoke();
             if (granted.Count > 0)
             {
                 // В окне заданий кошелька нет: звук монет здесь (WalletView его не сыграет).

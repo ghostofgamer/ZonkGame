@@ -77,6 +77,56 @@ namespace Zonk.Table
                 ShowTipAsync(text, Caption(trigger, null), null, null, true, point, radius, camera, others).Forget();
         }
 
+        /// <summary>
+        /// Стрелка первого шага (FirstSteps): в отличие от ShowPointing появляется снова при каждом заходе, пока шаг не сделан,
+        /// но не больше TutorialConfig.GoalRepeats раз — дальше горит только значок на кнопке. Вернёт, показана ли.
+        /// </summary>
+        public bool ShowGoal(TutorialTrigger trigger, RectTransform target)
+        {
+            if (target == null || !_saves.IsLoaded || _config.Tutorial == null)
+                return false;
+
+            var step = _config.Tutorial.Find(trigger);
+            if (step == null || string.IsNullOrEmpty(step.TextKey))
+                return false;
+
+            var id = TriggerId(trigger);
+            var data = Data;
+            if (GoalShowCount(data, id) >= Mathf.Max(1, _config.Tutorial.GoalRepeats))
+                return false;
+
+            data.GoalShows.Add(id);
+            if (!data.Seen.Contains(id))
+            {
+                data.Seen.Add(id);
+                // Воронка первых шагов: первый показ каждого шага.
+                _analytics?.Track("tutorial", "step", id);
+            }
+
+            _saves.RequestSave();
+            ShowTipAsync(_kit.T(step.TextKey), Caption(trigger, null), target, null, false, default, 0f, null).Forget();
+            return true;
+        }
+
+        private static int GoalShowCount(TutorialSave data, string id)
+        {
+            var count = 0;
+            for (var i = 0; i < data.GoalShows.Count; i++)
+            {
+                if (data.GoalShows[i] == id)
+                    count++;
+            }
+
+            return count;
+        }
+
+        /// <summary>Перевести стрелку открытой подсказки на другой элемент (окно пересобрало кнопки).</summary>
+        public void MoveTip(RectTransform target)
+        {
+            if (_tip != null && target != null)
+                _tip.PointAt(target);
+        }
+
         /// <summary>Поменять круги открытой подсказки: тот же шаг, другие цели.</summary>
         public void MoveTip(Vector3 point, float radius, Camera camera, IReadOnlyList<Vector3> others = null)
         {
@@ -97,7 +147,7 @@ namespace Zonk.Table
         public bool ShouldShow(TutorialTrigger trigger)
         {
             var step = _config.Tutorial != null ? _config.Tutorial.Find(trigger) : null;
-            if (IsGuidedStep(trigger) && !Guided)
+            if ((IsGuidedStep(trigger) && !Guided) || (IsOnboardingStep(trigger) && !Onboarding))
                 return false;
 
             return step != null && !string.IsNullOrEmpty(step.TextKey) && _saves.IsLoaded && !IsSeen(TriggerId(trigger));
@@ -110,6 +160,28 @@ namespace Zonk.Table
         {
             return trigger == TutorialTrigger.BeforeFirstRoll || trigger == TutorialTrigger.ChooseDice || trigger == TutorialTrigger.AfterKeep ||
                    trigger == TutorialTrigger.ManualRoll || trigger == TutorialTrigger.ManualRollShake;
+        }
+
+        private static bool IsOnboardingStep(TutorialTrigger trigger)
+        {
+            return trigger >= TutorialTrigger.MenuQuests && trigger <= TutorialTrigger.CampaignPlay;
+        }
+
+        /// <summary>
+        /// Обучение пройдено в версии со знакомством (до 04.12 по нему шли стрелки). Стрелки первых шагов теперь ведёт
+        /// FirstSteps по состоянию сохранения, флаг остался для аналитики (onboarding_done) и старых сохранений.
+        /// </summary>
+        public bool Onboarding => _saves.IsLoaded && (ReplayInEditor() ? _replayCompleted : Data.Onboarding);
+
+        public void EndOnboarding()
+        {
+            var data = Data;
+            if (!data.Onboarding)
+                return;
+
+            data.Onboarding = false;
+            _saves.RequestSave();
+            _analytics?.Track("tutorial", "step", "onboarding_done");
         }
 
         /// <summary>
@@ -139,6 +211,7 @@ namespace Zonk.Table
                 return;
 
             data.Completed = true;
+            data.Onboarding = true;
             _saves.RequestSave();
             _analytics?.Track("tutorial", "step", "completed");
         }
